@@ -1,32 +1,71 @@
-# Release binaries for the curl installer (install.sh): a tag vX.Y.Z builds
-# static (musl) sara-sync-server for x86_64 and aarch64 with cargo-zigbuild,
-# packs each with packaging/ and attaches them + SHA256SUMS to the GitHub
-# release of the tag. The SaraOS package builds from the tag's source instead.
+# Release binaries for the curl installer (install.sh) and the tag the SaraOS
+# package builds from. Bump `version` in Cargo.toml ([workspace.package]) in a
+# PR and merge it: on main this workflow sees that tag v<version> does not exist
+# yet, builds static (musl) sara-sync-server for x86_64 and aarch64 with
+# cargo-zigbuild, packs each with packaging/, and creates the tag and the GitHub
+# release with the archives + SHA256SUMS. Nothing to tag by hand, so the tag and
+# Cargo.toml can't disagree. SaraOS's upstream-update workflow then opens the
+# sara-sync-server package PR from the new tag.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["Cargo.toml"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to (re)build, e.g. v0.1.0"
-        required: true
+        description: "Existing tag to rebuild, e.g. v0.1.0 (empty: the Cargo.toml version on main)"
+        required: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: namespace-profile-ci
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.tag.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT: ${{ github.event.inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.sha }}
+      - name: Tag to release
+        id: tag
+        run: |
+          v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::cannot read [workspace.package] version from Cargo.toml: '$v'"; exit 1; }
+          if [ -n "$INPUT" ]; then
+            test "v$v" = "$INPUT" || { echo "::error::Cargo.toml at $INPUT says $v"; exit 1; }
+            echo "Rebuilding $INPUT"
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" >/dev/null 2>&1; then
+            echo "v$v is already released; nothing to do."
+            exit 0
+          fi
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: namespace-profile-ci
     timeout-minutes: 45
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      TAG: ${{ needs.version.outputs.tag }}
       CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.version.outputs.sha }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl, aarch64-unknown-linux-musl
@@ -39,10 +78,6 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install -q ziglang cargo-zigbuild
           echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
-      - name: Version matches the tag
-        run: |
-          v=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="sara-sync-server"))')
-          test "v$v" = "$TAG" || { echo "::error::Cargo version $v does not match tag $TAG"; exit 1; }
       - name: Build
         run: |
           for t in x86_64 aarch64; do
@@ -70,12 +105,13 @@ jobs:
           for _ in $(seq 30); do "$bin" healthcheck --url http://127.0.0.1:18080/healthz && break; sleep 1; done
           bash scripts/smoke-test.sh --invite "$(SARA_SYNC_DATA_DIR="$d/data" "$bin" admin invite | tail -n 1)" http://127.0.0.1:18080
           kill "$pid"
-      - name: Publish the release
+      - name: Publish the release (creates the tag on this commit)
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.version.outputs.sha }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+            gh release create "$TAG" dist/* --target "$SHA" --title "$TAG" --generate-notes
           fi
