@@ -260,6 +260,9 @@ async fn keys_drive_every_action() {
     assert_eq!(app.on_key(ctrl_c, &no_backup), [Effect::Quit]);
 }
 
+/// Desktop, a phone in portrait (40×30) and landscape (64×15), the smallest.
+const SIZES: [(u16, u16); 4] = [(100, 30), (40, 30), (64, 15), (ui::MIN_WIDTH, ui::MIN_HEIGHT)];
+
 #[tokio::test]
 async fn draws_every_view_and_dialog_in_four_languages() {
     let s = server("draw").await;
@@ -282,8 +285,10 @@ async fn draws_every_view_and_dialog_in_four_languages() {
         assert!(screen_text.contains("https://sync.example.com"));
         for tab in [KeyCode::Tab, KeyCode::Tab] {
             press(&mut app, &[tab]);
-            let text = screen(&app, 100, 30);
-            assert!(text.contains("ann@example.com") || text.contains('#'), "{text}");
+            for (w, h) in SIZES {
+                let text = screen(&app, w, h);
+                assert!(text.contains("ann@example") || text.contains('#'), "{w}x{h}\n{text}");
+            }
         }
         // every dialog draws, wide and at the smallest size (on accounts)
         press(&mut app, &[KeyCode::Tab, KeyCode::Tab]);
@@ -292,16 +297,28 @@ async fn draws_every_view_and_dialog_in_four_languages() {
             type_text(&mut app, cmd);
             press(&mut app, &[KeyCode::Enter]);
             assert!(app.dialog.is_some(), "{lang:?} {cmd}");
-            screen(&app, 100, 30);
-            screen(&app, ui::MIN_WIDTH, ui::MIN_HEIGHT);
+            for (w, h) in SIZES {
+                let text = screen(&app, w, h);
+                // draws (with its border) at every size
+                assert!(text.contains('│'), "{lang:?} {cmd} {w}x{h}\n{text}");
+            }
             press(&mut app, &[KeyCode::Esc]);
         }
+        // a phone in portrait: the list stacks, every account and the dialog's choices show
+        let narrow = screen(&app, 40, 30);
+        assert!(
+            narrow.contains("ann@example.com") && narrow.contains("bob@example.com"),
+            "{narrow}"
+        );
         press(&mut app, &[KeyCode::Enter]);
         assert!(matches!(app.dialog, Some(Dialog::Account { .. })));
         assert!(screen(&app, 100, 30).contains("linux"));
+        let narrow = screen(&app, 40, 30);
+        assert!(narrow.contains("linux") && narrow.contains("3. "), "{narrow}");
     }
     let app = App::new(Lang::En, NOW);
     assert!(screen(&app, 40, 10).contains("Make the window larger."));
+    assert!(!screen(&app, 40, 30).contains("Make the window larger."));
 }
 
 /// Without a terminal the binary says to use the commands; they still work.

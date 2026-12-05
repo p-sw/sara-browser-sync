@@ -23,7 +23,7 @@ pub enum Tab {
 impl Tab {
     pub const ALL: [Tab; 3] = [Tab::Overview, Tab::Accounts, Tab::Invites];
 
-    fn index(self) -> usize {
+    pub fn index(self) -> usize {
         Tab::ALL.iter().position(|t| *t == self).unwrap_or(0)
     }
 
@@ -247,6 +247,8 @@ pub struct App {
     pub menu: usize,
     pub account: usize,
     pub invite: usize,
+    /// Lines scrolled on the overview (a short window can't show it all).
+    pub overview_scroll: u16,
     pub dialog: Option<Dialog>,
     pub toast: Option<Toast>,
     pub now_ms: i64,
@@ -264,10 +266,15 @@ impl App {
             menu: 0,
             account: 0,
             invite: 0,
+            overview_scroll: 0,
             dialog: None,
             toast: None,
             now_ms,
         }
+    }
+
+    pub fn tab_index(&self) -> usize {
+        self.tab.index()
     }
 
     /// Advances the clock (toasts fade).
@@ -463,6 +470,10 @@ impl App {
                     self.account = step(self.account, by, self.visible_users().len(), false);
                 } else if self.tab == Tab::Invites {
                     self.invite = step(self.invite, by, self.snap.invites.len(), false);
+                } else {
+                    // The drawing stops it at the end.
+                    let next = i32::from(self.overview_scroll) + by as i32;
+                    self.overview_scroll = next.clamp(0, 200) as u16;
                 }
             }
             KeyCode::Enter => {

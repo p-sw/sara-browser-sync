@@ -17,9 +17,12 @@ use ratatui::Frame;
 use sara_sync_proto::discovery::Registration;
 use unicode_width::UnicodeWidthStr;
 
-/// Smallest usable window.
-pub const MIN_WIDTH: u16 = 56;
-pub const MIN_HEIGHT: u16 = 20;
+/// Smallest usable window (a phone's SSH app in portrait is about 40 wide).
+pub const MIN_WIDTH: u16 = 30;
+pub const MIN_HEIGHT: u16 = 14;
+/// Below this content width lists stack into two lines per item and labels
+/// go above their values.
+const NARROW: u16 = 64;
 /// Most slash-menu rows shown at once.
 const MENU_ROWS: usize = 9;
 
@@ -180,6 +183,70 @@ pub fn wrap(text: &str, max: usize) -> Vec<String> {
     lines
 }
 
+/// Joins as many leading `parts` as fit in `max` columns (at least the first,
+/// cut with `…`).
+fn fit(parts: &[String], sep: &str, max: usize) -> String {
+    let mut out = String::new();
+    for part in parts {
+        let next = if out.is_empty() { part.clone() } else { format!("{out}{sep}{part}") };
+        if width(&next) > max {
+            break;
+        }
+        out = next;
+    }
+    if out.is_empty()
+        && let Some(first) = parts.first()
+    {
+        out = cut(first, max);
+    }
+    out
+}
+
+/// `text` cut to `max` columns, ending in `…` when cut.
+fn cut(text: &str, max: usize) -> String {
+    if width(text) <= max {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for ch in text.chars() {
+        if width(&out) + width(&ch.to_string()) + 1 > max {
+            break;
+        }
+        out.push(ch);
+    }
+    out.push('…');
+    out
+}
+
+/// The part of an input that fits in `room` columns with the cursor in
+/// view (`…` where text is cut off), and the cursor's column in it.
+fn scroll(input: &super::app::Input, room: usize) -> (String, usize) {
+    let room = room.max(2);
+    let chars: Vec<char> = input.text.chars().collect();
+    let cw = |c: &char| unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+    let mut start = 0;
+    // Keep one column for the cursor past the end.
+    while chars[start..input.cursor].iter().map(cw).sum::<usize>() + usize::from(start > 0) >= room
+    {
+        start += 1;
+    }
+    let mut shown = String::new();
+    let mut used = 0;
+    if start > 0 {
+        shown.push('…');
+        used = 1;
+    }
+    let col = used + chars[start..input.cursor].iter().map(cw).sum::<usize>();
+    for c in &chars[start..] {
+        if used + cw(c) > room {
+            break;
+        }
+        shown.push(*c);
+        used += cw(c);
+    }
+    (shown, col)
+}
+
 fn pad(s: &str, to: usize) -> String {
     format!("{s}{}", " ".repeat(to.saturating_sub(width(s))))
 }
@@ -196,7 +263,8 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         );
         return;
     }
-    let area = full.inner(Margin { horizontal: 1, vertical: 0 });
+    let margin = if full.width >= 50 { 1 } else { 0 };
+    let area = full.inner(Margin { horizontal: margin, vertical: 0 });
     let inner_width = usize::from(area.width.saturating_sub(4));
     let (dialog_lines, dialog_cursor) = match &app.dialog {
         Some(d) => dialog(app, th, d, inner_width),
@@ -208,20 +276,27 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
     } else {
         3 + menu.len().min(MENU_ROWS) as u16
     };
+    // Short windows drop the gaps, then the header card, before the view
+    // or a dialog loses lines.
+    let gap = u16::from(area.height >= 22);
+    let fixed = bottom_height + 2 + 2 * gap;
+    let header_height = if area.height >= fixed + 4 + 8 { 4 } else { 0 };
     let [header, _, tabs, _, content, bottom, hint] = Layout::vertical([
-        Constraint::Length(4),
+        Constraint::Length(header_height),
+        Constraint::Length(gap.min(header_height)),
         Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Length(1),
+        Constraint::Length(gap),
         Constraint::Fill(1),
         Constraint::Length(bottom_height),
         Constraint::Length(1),
     ])
     .areas(area);
 
-    draw_header(f, app, th, header);
+    if header_height > 0 {
+        draw_header(f, app, th, header);
+    }
     draw_tabs(f, app, th, tabs);
-    let content = content.inner(Margin { horizontal: 1, vertical: 0 });
+    let content = content.inner(Margin { horizontal: margin, vertical: 0 });
     if !app.loaded {
         f.render_widget(Paragraph::new("…").style(th.muted()), content);
     } else {
@@ -264,9 +339,12 @@ fn draw_header(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         details.push(format!("{}: {}", t.info_signup, signup(t, s.registration)));
         details.push(s.data_dir.display().to_string());
     }
-    let details = Line::styled(details.join("  ·  "), th.muted());
+    let details = Line::styled(fit(&details, "  ·  ", usize::from(inner.width)), th.muted());
     f.render_widget(Paragraph::new(vec![title, details]), inner);
     let version = Line::styled(format!("v{}", s.version), th.muted());
+    if usize::from(inner.width) < width(t.title) + 12 {
+        return;
+    }
     f.render_widget(Paragraph::new(version).alignment(Alignment::Right), inner);
 }
 
@@ -280,25 +358,46 @@ fn signup(t: &Text, r: Registration) -> &'static str {
 
 fn draw_tabs(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     let t = app.t;
-    let mut spans = Vec::new();
-    for tab in Tab::ALL {
-        let (name, count) = match tab {
-            Tab::Overview => (t.tab_overview, None),
-            Tab::Accounts => (t.tab_accounts, Some(app.snap.users.len())),
-            Tab::Invites => (t.tab_invites, Some(app.snap.invites.len())),
-        };
-        let label = match count.filter(|_| app.loaded) {
-            Some(n) => format!(" {name}  {n} "),
-            None => format!(" {name} "),
-        };
-        if tab == app.tab {
-            spans.push(Span::styled(label, Style::new().fg(th.on_accent).bg(th.accent).bold()));
-        } else {
-            spans.push(Span::styled(label, th.muted()));
+    let tabs: Vec<(Tab, &str, Option<usize>)> = Tab::ALL
+        .iter()
+        .map(|&tab| match tab {
+            Tab::Overview => (tab, t.tab_overview, None),
+            Tab::Accounts => (tab, t.tab_accounts, Some(app.snap.users.len())),
+            Tab::Invites => (tab, t.tab_invites, Some(app.snap.invites.len())),
+        })
+        .collect();
+    let selected = Style::new().fg(th.on_accent).bg(th.accent).bold();
+    // Every tab with its count; then without counts; then only the open one.
+    for (counts, gap) in [(true, "  "), (false, " ")] {
+        let mut spans = Vec::new();
+        for (tab, name, count) in &tabs {
+            let label = match count.filter(|_| app.loaded && counts) {
+                Some(n) => format!(" {name}  {n} "),
+                None => format!(" {name} "),
+            };
+            let style = if *tab == app.tab { selected } else { th.muted() };
+            spans.push(Span::styled(label, style));
+            spans.push(Span::raw(gap));
         }
-        spans.push(Span::raw("  "));
+        let line = Line::from(spans);
+        if line.width() <= usize::from(area.width) {
+            f.render_widget(Paragraph::new(line), area);
+            return;
+        }
     }
-    f.render_widget(Paragraph::new(Line::from(spans)), area);
+    let (_, name, count) = tabs.iter().find(|(tab, ..)| *tab == app.tab).expect("open tab");
+    let label = match count.filter(|_| app.loaded) {
+        Some(n) => format!(" {name}  {n} "),
+        None => format!(" {name} "),
+    };
+    let position = format!("  {}/{}  Tab ›", app.tab_index() + 1, tabs.len());
+    f.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled(label, selected),
+            Span::styled(position, th.muted()),
+        ])),
+        area,
+    );
 }
 
 fn draw_overview(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
@@ -310,27 +409,47 @@ fn draw_overview(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         (t.stat_records, text::number(totals.records)),
         (t.stat_bytes, text::bytes(totals.bytes)),
     ];
-    let one_row = area.width >= 4 * 18 + 3;
-    let cards_height = if one_row { 4 } else { 8 };
+    let max = usize::from(area.width);
+    let mut lines: Vec<Line> = Vec::new();
+    // Four cards in a row, two by two, or (narrow) one line each.
+    let cards_height = match area.width {
+        w if w >= 4 * 18 + 3 => 4,
+        w if w >= 44 => 8,
+        _ => 0,
+    };
+    // Short windows: lines, so the numbers stay in view.
+    let cards_height = if area.height >= cards_height + 8 { cards_height } else { 0 };
+    if cards_height == 0 {
+        let lw = stats.iter().map(|(l, _)| width(l)).max().unwrap_or(0) + 3;
+        for (label, value) in &stats {
+            lines.push(Line::from(vec![
+                Span::styled(pad(label, lw), th.muted()),
+                Span::styled(value.clone(), Style::new().bold()),
+            ]));
+        }
+        lines.push(Line::default());
+    }
     let [cards, _, rest] = Layout::vertical([
         Constraint::Length(cards_height),
-        Constraint::Length(1),
+        Constraint::Length(u16::from(cards_height > 0)),
         Constraint::Fill(1),
     ])
     .areas(area);
-    let cells: Vec<Rect> = if one_row {
-        Layout::horizontal([Constraint::Fill(1); 4]).spacing(1).split(cards).to_vec()
-    } else {
-        let rows: [Rect; 2] = Layout::vertical([Constraint::Length(4); 2]).areas(cards);
-        rows.iter()
-            .flat_map(|r| {
-                Layout::horizontal([Constraint::Fill(1); 2]).spacing(1).split(*r).to_vec()
-            })
-            .collect()
-    };
-    for ((label, value), cell) in stats.iter().zip(cells) {
-        let lines = vec![Line::styled(*label, th.muted()), Line::from(value.clone().bold())];
-        f.render_widget(Paragraph::new(lines).block(th.card(th.border)), cell);
+    if cards_height > 0 {
+        let cells: Vec<Rect> = if cards_height == 4 {
+            Layout::horizontal([Constraint::Fill(1); 4]).spacing(1).split(cards).to_vec()
+        } else {
+            let rows: [Rect; 2] = Layout::vertical([Constraint::Length(4); 2]).areas(cards);
+            rows.iter()
+                .flat_map(|r| {
+                    Layout::horizontal([Constraint::Fill(1); 2]).spacing(1).split(*r).to_vec()
+                })
+                .collect()
+        };
+        for ((label, value), cell) in stats.iter().zip(cells) {
+            let lines = vec![Line::styled(*label, th.muted()), Line::from(value.clone().bold())];
+            f.render_widget(Paragraph::new(lines).block(th.card(th.border)), cell);
+        }
     }
 
     let s = &app.snap.server;
@@ -342,21 +461,38 @@ fn draw_overview(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         (t.info_db, text::bytes(s.database_bytes)),
     ];
     let label_width = rows.iter().map(|(l, _)| width(l)).max().unwrap_or(0) + 4;
-    let mut lines = vec![Line::from(t.info_title.bold()), Line::default()];
+    lines.push(Line::from(t.info_title.bold()));
+    lines.push(Line::default());
+    let stacked = rows.iter().any(|(_, v)| label_width + width(v) > max);
     for (label, value) in rows {
-        lines.push(Line::from(vec![
-            Span::styled(pad(label, label_width), th.muted()),
-            Span::raw(value),
-        ]));
+        if stacked {
+            // Narrow: the label above its value.
+            lines.push(Line::styled(label, th.muted()));
+            lines.push(Line::raw(format!("  {}", cut(&value, max.saturating_sub(2)))));
+        } else {
+            lines.push(Line::from(vec![
+                Span::styled(pad(label, label_width), th.muted()),
+                Span::raw(value),
+            ]));
+        }
     }
     lines.push(Line::default());
     lines.push(Line::from(t.backup_title.bold()));
     lines.push(Line::default());
-    lines.push(Line::from(vec![
-        Span::styled(format!("{}  ", t.backup_text), th.muted()),
-        Span::styled("/backup", th.accent()),
-    ]));
-    f.render_widget(Paragraph::new(lines), rest);
+    let text = format!("{}  /backup", t.backup_text);
+    for l in wrap(&text, max) {
+        match l.strip_suffix("/backup") {
+            Some(before) => lines.push(Line::from(vec![
+                Span::styled(before.to_string(), th.muted()),
+                Span::styled("/backup", th.accent()),
+            ])),
+            None => lines.push(Line::styled(l, th.muted())),
+        }
+    }
+    // ↑↓ scroll what doesn't fit (narrow windows stack the rows).
+    let over = (lines.len() as u16).saturating_sub(rest.height);
+    let scroll = app.overview_scroll.min(over);
+    f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), rest);
 }
 
 fn header_row<'a>(th: &Theme, cells: &[&'a str]) -> Row<'a> {
@@ -385,6 +521,31 @@ fn draw_accounts(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     if users.is_empty() {
         let text = if app.snap.users.is_empty() { t.accounts_empty } else { t.accounts_no_match };
         f.render_widget(Paragraph::new(text).style(th.muted()), area);
+        return;
+    }
+    if area.width < NARROW {
+        let items = users
+            .iter()
+            .map(|u| {
+                let mut first = vec![Span::raw(u.email.clone())];
+                if !u.verified {
+                    first.push(Span::styled(
+                        format!("  {}", t.unverified),
+                        Style::new().fg(th.warning),
+                    ));
+                }
+                let seen =
+                    u.last_seen_ms.map_or(t.never.to_string(), |ms| text::ago(t, ms, app.now_ms));
+                let second = format!(
+                    "{} {}  ·  {seen}  ·  {}",
+                    t.col_devices,
+                    u.devices.len(),
+                    text::bytes(u.bytes)
+                );
+                (first, second)
+            })
+            .collect();
+        draw_stacked(f, th, area, items, app.account);
         return;
     }
     let mut header = vec![t.col_email, t.col_devices, t.col_last_sync, t.col_data, t.col_created];
@@ -456,6 +617,23 @@ fn draw_invites(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         f.render_widget(Paragraph::new(line), list);
         return;
     }
+    if area.width < NARROW {
+        let items = app
+            .snap
+            .invites
+            .iter()
+            .map(|i| {
+                let first = vec![
+                    Span::raw(format!("#{}", &i.id[..i.id.len().min(8)])),
+                    Span::styled(format!("  ·  {} {}", t.col_uses_left, i.uses_left), th.muted()),
+                ];
+                let expires = i.expires_ms.map_or(t.never.to_string(), text::date_time);
+                (first, format!("{} {expires}", t.col_expires))
+            })
+            .collect();
+        draw_stacked(f, th, list, items, app.invite);
+        return;
+    }
     let header = [t.col_code, t.col_uses_left, t.col_expires, t.col_created];
     let cells: Vec<Vec<String>> = app
         .snap
@@ -491,6 +669,37 @@ fn draw_invites(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     f.render_stateful_widget(table, list, &mut state);
 }
 
+/// A narrow list: each item a line (bold and accent when selected) and a
+/// muted line under it, a blank line between items when there is room.
+fn draw_stacked(
+    f: &mut Frame,
+    th: &Theme,
+    area: Rect,
+    items: Vec<(Vec<Span<'static>>, String)>,
+    selected: usize,
+) {
+    let per = if area.height >= 9 { 3 } else { 2 };
+    let visible = (usize::from(area.height) + 1) / per;
+    let offset = (selected + 1).saturating_sub(visible.max(1));
+    let max = usize::from(area.width).saturating_sub(2);
+    let mut lines = Vec::new();
+    for (i, (first, second)) in items.into_iter().enumerate().skip(offset).take(visible) {
+        let on = i == selected;
+        let mut line =
+            vec![Span::styled(if on { th.pointer } else { " " }, th.accent()), Span::raw(" ")];
+        line.extend(first.into_iter().enumerate().map(|(n, span)| match (on, n) {
+            (true, 0) => span.style(th.accent().bold()),
+            _ => span,
+        }));
+        lines.push(Line::from(line));
+        lines.push(Line::styled(format!("  {}", cut(&second, max)), th.muted()));
+        if per == 3 {
+            lines.push(Line::default());
+        }
+    }
+    f.render_widget(Paragraph::new(lines), area);
+}
+
 fn draw_prompt(f: &mut Frame, app: &App, th: &Theme, area: Rect, menu: &[&'static str]) {
     let t = app.t;
     let [input, list] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1)]).areas(area);
@@ -499,18 +708,21 @@ fn draw_prompt(f: &mut Frame, app: &App, th: &Theme, area: Rect, menu: &[&'stati
     let caret = Span::styled(format!("{} ", th.pointer), th.muted());
     let line = if app.prompt.text.is_empty() {
         let hint = if app.tab == Tab::Accounts { t.prompt_hint_accounts } else { t.prompt_hint };
-        Line::from(vec![caret, Span::styled(hint, th.muted())])
+        let room = usize::from(inner.width).saturating_sub(2);
+        Line::from(vec![caret, Span::styled(cut(hint, room), th.muted())])
     } else {
-        Line::from(vec![caret, Span::raw(app.prompt.text.clone())])
+        let (shown, _) = scroll(&app.prompt, usize::from(inner.width).saturating_sub(2));
+        Line::from(vec![caret, Span::raw(shown)])
     };
     f.render_widget(Paragraph::new(line).block(block), input);
-    let x = inner.x + 2 + width(app.prompt.before_cursor()) as u16;
+    let (_, col) = scroll(&app.prompt, usize::from(inner.width).saturating_sub(2));
+    let x = inner.x + 2 + col as u16;
     f.set_cursor_position(Position { x: x.min(inner.right().saturating_sub(1)), y: inner.y });
 
     if menu.is_empty() {
         return;
     }
-    let name_width = COMMAND_WIDTH;
+    let name_width = if area.width < NARROW { 12 } else { COMMAND_WIDTH };
     let start = app.menu.saturating_sub(MENU_ROWS - 1);
     let lines: Vec<Line> = menu
         .iter()
@@ -537,7 +749,9 @@ const COMMAND_WIDTH: usize = 14;
 
 fn draw_hint(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     let t = app.t;
-    let area = area.inner(Margin { horizontal: 2, vertical: 0 });
+    let margin = if area.width >= 50 { 2 } else { 1 };
+    let area = area.inner(Margin { horizontal: margin, vertical: 0 });
+    let max = usize::from(area.width);
     if let Some(toast) = &app.toast {
         let (mark, color) = match toast.kind {
             ToastKind::Done => ("✓", th.success),
@@ -545,7 +759,7 @@ fn draw_hint(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         };
         let line = Line::from(vec![
             Span::styled(format!("{mark} "), Style::new().fg(color)),
-            Span::styled(toast.text.clone(), Style::new().fg(color)),
+            Span::styled(cut(&toast.text, max.saturating_sub(2)), Style::new().fg(color)),
         ]);
         f.render_widget(Paragraph::new(line), area);
         return;
@@ -558,9 +772,12 @@ fn draw_hint(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         Some(Dialog::DeleteAccount { .. } | Dialog::Backup { .. }) => t.hint_confirm.to_string(),
         Some(_) => t.hint_choose.to_string(),
     };
-    f.render_widget(Paragraph::new(hint).style(th.muted()), area);
-    if app.dialog.is_none() && app.search().is_some() {
-        let count = format!("{} / {}", app.visible_users().len(), app.snap.users.len());
+    // As many of the hint's parts as fit.
+    let parts: Vec<String> = hint.split(" · ").map(str::to_string).collect();
+    let hint = fit(&parts, " · ", max);
+    let count = format!("{} / {}", app.visible_users().len(), app.snap.users.len());
+    f.render_widget(Paragraph::new(hint.clone()).style(th.muted()), area);
+    if app.dialog.is_none() && app.search().is_some() && width(&hint) + width(&count) + 2 <= max {
         f.render_widget(Paragraph::new(count).style(th.muted()).alignment(Alignment::Right), area);
     }
 }
@@ -602,11 +819,9 @@ fn dialog(
                       cursor: &mut Option<(u16, u16)>,
                       input: &super::app::Input| {
         let caret = format!("{} ", th.pointer);
-        *cursor = Some((lines.len() as u16, (width(&caret) + width(input.before_cursor())) as u16));
-        lines.push(Line::from(vec![
-            Span::styled(caret, th.accent()),
-            Span::raw(input.text.clone()),
-        ]));
+        let (shown, col) = scroll(input, max.saturating_sub(width(&caret)));
+        *cursor = Some((lines.len() as u16, (width(&caret) + col) as u16));
+        lines.push(Line::from(vec![Span::styled(caret, th.accent()), Span::raw(shown)]));
     };
     match d {
         Dialog::Account { email, choice } => {
@@ -639,10 +854,19 @@ fn dialog(
                         t.device_seen,
                         &[("when", &text::ago(t, dev.last_seen_ms, app.now_ms))],
                     );
-                    lines.push(Line::from(vec![
-                        Span::raw(format!("  {}", pad(&dev.platform, pw))),
-                        Span::styled(format!("{added}  ·  {seen}"), th.muted()),
-                    ]));
+                    let facts = format!("{added}  ·  {seen}");
+                    if 2 + pw + width(&facts) <= max {
+                        lines.push(Line::from(vec![
+                            Span::raw(format!("  {}", pad(&dev.platform, pw))),
+                            Span::styled(facts, th.muted()),
+                        ]));
+                    } else {
+                        // Narrow: the platform, then its dates under it.
+                        lines.push(Line::raw(format!("  {}", dev.platform)));
+                        for l in wrap(&format!("{added} · {seen}"), max.saturating_sub(4)) {
+                            lines.push(Line::styled(format!("    {l}"), th.muted()));
+                        }
+                    }
                 }
             }
             lines.push(Line::default());
@@ -712,7 +936,9 @@ fn dialog(
         Dialog::Code { title: heading, code, note, choice } => {
             lines.push(title(heading.to_string(), None));
             lines.push(Line::default());
-            lines.push(Line::from(Span::styled(format!("  {code}"), th.accent().bold())));
+            for part in wrap(code, max.saturating_sub(2)) {
+                lines.push(Line::from(Span::styled(format!("  {part}"), th.accent().bold())));
+            }
             lines.push(Line::default());
             para(&mut lines, note, th.muted());
             lines.push(Line::default());
@@ -725,14 +951,9 @@ fn dialog(
                 let expires = i.expires_ms.map_or(t.never.to_string(), text::date_time);
                 lines.push(Line::from(vec![
                     Span::styled(format!("#{}", &id[..id.len().min(8)]), Style::new().bold()),
-                    Span::styled(
-                        format!(
-                            "  ·  {} {}  ·  {} {}",
-                            t.col_uses_left, i.uses_left, t.col_expires, expires
-                        ),
-                        th.muted(),
-                    ),
+                    Span::styled(format!("  ·  {} {}", t.col_uses_left, i.uses_left), th.muted()),
                 ]));
+                para(&mut lines, &format!("{} {expires}", t.col_expires), th.muted());
             }
             para(&mut lines, t.invite_delete_text, th.muted());
             lines.push(Line::default());
@@ -781,6 +1002,21 @@ mod tests {
         assert_eq!(wrap("가나다라마", 4), ["가나", "다라", "마"]);
         assert_eq!(wrap("ab 가나다", 5), ["ab 가", "나다"]);
         assert_eq!(wrap("abcdefgh", 3), ["abc", "def", "gh"]);
+    }
+
+    #[test]
+    fn cuts_fits_and_scrolls_inputs() {
+        assert_eq!(cut("abcdef", 4), "abc…");
+        assert_eq!(cut("abc", 4), "abc");
+        let parts = ["one".to_string(), "two".to_string(), "three".to_string()];
+        assert_eq!(fit(&parts, " · ", 9), "one · two");
+        assert_eq!(fit(&parts, " · ", 2), "o…");
+        let input = super::super::app::Input::new("/var/lib/sara-sync-server/backup.db");
+        let (shown, col) = scroll(&input, 12);
+        assert_eq!((shown.as_str(), col), ("…/backup.db", 11));
+        let mut start = input.clone();
+        start.cursor = 0;
+        assert_eq!(scroll(&start, 12), ("/var/lib/sar".to_string(), 0));
     }
 
     #[test]
