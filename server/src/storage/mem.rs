@@ -737,6 +737,25 @@ impl StorageTx for MemTx {
         done(self.op_take_invite(code_hash, now_ms))
     }
 
+    fn list_invites(
+        &mut self,
+        now_ms: i64,
+    ) -> impl Future<Output = StorageResult<Vec<InviteRow>>> + Send {
+        let mut rows: Vec<InviteRow> = self
+            .data()
+            .invites
+            .values()
+            .filter(|r| r.uses_left > 0 && r.expires_ms.is_none_or(|e| e > now_ms))
+            .cloned()
+            .collect();
+        rows.sort_by(|a, b| b.created_ms.cmp(&a.created_ms).then(a.code_hash.cmp(&b.code_hash)));
+        done(Ok(rows))
+    }
+
+    fn delete_invite(&mut self, code_hash: &str) -> impl Future<Output = StorageResult<()>> + Send {
+        done(self.set(t_invites, code_hash.to_string(), None).map(|_| ()))
+    }
+
     fn meta_get(
         &mut self,
         key: &str,

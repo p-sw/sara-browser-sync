@@ -11,6 +11,7 @@
 - [连接 Sara Browser](#连接-sara-browser)
 - [在其他设备上使用 (HTTPS)](#在其他设备上使用-https)
 - [账户和邀请码](#账户和邀请码)
+- [在浏览器中管理](#在浏览器中管理)
 - [设置](#设置)
 - [备份和恢复](#备份和恢复)
 - [更新和卸载](#更新和卸载)
@@ -102,8 +103,37 @@ SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 | `delete-user <邮箱>` | 删除账户及其数据 |
 | `stats` | 显示账户、设备、记录数量和存储用量 |
 | `backup <文件>` | 写出数据库的一致副本 |
+| `web` | 打开管理网站，直到按下 Ctrl+C ([见下文](#在浏览器中管理)) |
+| `web-link` | 显示管理网站服务的登录链接 |
 
 要允许任何人创建账户，设置 `SARA_SYNC_REGISTRATION=open`；设置为 `closed` 则停止注册。
+
+## 在浏览器中管理
+
+在管理网站上可以查看账户、设备和存储用量，生成邀请码和重置码，删除账户，以及下载备份。
+
+**需要时打开。** 在服务器上运行下面的命令。它会显示一个登录链接，并在你按下 Ctrl+C 之前保持网站打开。
+
+```sh
+sudo sara-sync-admin web
+```
+
+**一直运行。** 把它作为服务运行，需要时再获取登录链接。每个链接只能在 15 分钟内使用一次。
+
+```sh
+sudo systemctl enable --now sara-sync-web
+sudo sara-sync-admin web-link
+```
+
+关闭：`sudo systemctl disable --now sara-sync-web`。
+
+**从其他电脑访问。** 网站监听 `127.0.0.1:8081`（仅限本机）。先打开 SSH 隧道，再在自己的电脑上打开链接：
+
+```sh
+ssh -L 8081:127.0.0.1:8081 you@your-server
+```
+
+要使用其他地址，请在 `/etc/sara-sync-server/config` 中设置 `SARA_SYNC_ADMIN_LISTEN`（网站使用 HTTP）。
 
 ## 设置
 
@@ -121,6 +151,7 @@ SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 | `SARA_SYNC_PUBLIC_URL` | 由上面的设置决定 | 设备连接的地址 |
 | `SARA_SYNC_TRUSTED_PROXIES` | | 反向代理 IP (逗号分隔) |
 | `SARA_SYNC_DATA_DIR` | `/var/lib/sara-sync-server` | 数据库和证书 |
+| `SARA_SYNC_ADMIN_LISTEN` | `127.0.0.1:8081` | 管理网站地址 |
 | `SARA_SYNC_LOG` | `info` | 日志级别 (`journalctl -u sara-sync-server`) |
 
 ## 备份和恢复

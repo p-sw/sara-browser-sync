@@ -12,6 +12,7 @@
 - [Sara Browser をつなぐ](#sara-browser-をつなぐ)
 - [ほかのデバイスから使う (HTTPS)](#ほかのデバイスから使う-https)
 - [アカウントと招待コード](#アカウントと招待コード)
+- [Web ブラウザーで管理する](#web-ブラウザーで管理する)
 - [設定](#設定)
 - [バックアップと復元](#バックアップと復元)
 - [アップデートと削除](#アップデートと削除)
@@ -104,8 +105,42 @@ SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 | `delete-user <メール>` | アカウントとそのデータを削除します |
 | `stats` | アカウント・デバイス・レコードの数と保存容量を表示します |
 | `backup <ファイル>` | データベースの一貫したコピーを書き出します |
+| `web` | Ctrl+C を押すまで管理用の Web サイトを開きます ([下記](#web-ブラウザーで管理する)) |
+| `web-link` | 管理用 Web サイトのサービスにサインインするリンクを表示します |
 
 だれでもアカウントを作れるようにするには `SARA_SYNC_REGISTRATION=open`、登録を止めるには `closed` にします。
+
+## Web ブラウザーで管理する
+
+管理用の Web サイトで、アカウント・デバイス・保存容量の確認、招待コードとリセットコードの作成、
+アカウントの削除、バックアップのダウンロードができます。
+
+**必要なときだけ。** サーバーで実行すると、サインイン用のリンクを表示し、Ctrl+C を押すまで Web
+サイトを開いたままにします。
+
+```sh
+sudo sara-sync-admin web
+```
+
+**常に動かす。** サービスとして実行し、必要なときにサインイン用のリンクを取得します。リンクは
+15 分以内に 1 回だけ使えます。
+
+```sh
+sudo systemctl enable --now sara-sync-web
+sudo sara-sync-admin web-link
+```
+
+止めるには `sudo systemctl disable --now sara-sync-web`。
+
+**ほかのコンピューターから。** Web サイトは `127.0.0.1:8081` (このコンピューターのみ) で動きます。
+SSH トンネルを開き、手元のコンピューターでリンクを開きます。
+
+```sh
+ssh -L 8081:127.0.0.1:8081 you@your-server
+```
+
+別のアドレスを使うには、`/etc/sara-sync-server/config` に `SARA_SYNC_ADMIN_LISTEN` を設定します
+(Web サイトは HTTP で動きます)。
 
 ## 設定
 
@@ -123,6 +158,7 @@ SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 | `SARA_SYNC_PUBLIC_URL` | 上の設定から決まる | デバイスが接続するアドレス |
 | `SARA_SYNC_TRUSTED_PROXIES` | | リバースプロキシの IP (カンマ区切り) |
 | `SARA_SYNC_DATA_DIR` | `/var/lib/sara-sync-server` | データベースと証明書 |
+| `SARA_SYNC_ADMIN_LISTEN` | `127.0.0.1:8081` | 管理用 Web サイトのアドレス |
 | `SARA_SYNC_LOG` | `info` | ログの詳しさ (`journalctl -u sara-sync-server`) |
 
 ## バックアップと復元

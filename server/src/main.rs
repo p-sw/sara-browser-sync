@@ -19,6 +19,7 @@ use sara_sync_server::hasher::Argon2Hasher;
 use sara_sync_server::http::{router, AppState};
 use sara_sync_server::service::spawn_maintenance;
 use sara_sync_server::storage::Storage;
+use sara_sync_server::util::shutdown_signal;
 use sara_sync_server::{Production, Shared};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -155,6 +156,20 @@ fn config_from(args: &ServeArgs) -> Result<ServerConfig, String> {
     Ok(config)
 }
 
+/// The server's settings for admin commands, which need no public URL: the
+/// website shows the real one when the settings give one.
+fn admin_config(args: &ServeArgs) -> Result<ServerConfig, String> {
+    if let Ok(config) = config_from(args) {
+        return Ok(config);
+    }
+    let mut config = config_from(&ServeArgs { dev: true, ..args.clone() })?;
+    config.dev = args.dev;
+    if !args.dev && args.registration.is_none() {
+        config.registration = Registration::Invite;
+    }
+    Ok(config)
+}
+
 fn tls_from(args: &ServeArgs) -> Result<tls::Tls, String> {
     let domains: Vec<String> =
         args.domain.iter().map(|d| d.trim().to_string()).filter(|d| !d.is_empty()).collect();
@@ -263,29 +278,6 @@ async fn healthcheck(url: &str) -> Result<(), String> {
         .map_err(|_| format!("{url}: timeout"))?
 }
 
-async fn shutdown_signal() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{signal, SignalKind};
-        match signal(SignalKind::terminate()) {
-            Ok(mut term) => {
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => {}
-                    _ = term.recv() => {}
-                }
-            }
-            Err(_) => {
-                let _ = tokio::signal::ctrl_c().await;
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-    }
-    tracing::info!("shutting down");
-}
-
 #[tokio::main]
 async fn main() -> ExitCode {
     let filter = tracing_subscriber::EnvFilter::try_from_env("SARA_SYNC_LOG")
@@ -300,16 +292,10 @@ async fn main() -> ExitCode {
     let result = match cli.command {
         None => serve(cli.serve).await,
         Some(Command::Serve(args)) => serve(args).await,
-        Some(Command::Admin { command, db }) => {
-            // admin commands do not need a public URL
-            match config_from(&ServeArgs { dev: true, ..db.clone() }) {
-                Ok(mut config) => {
-                    config.dev = db.dev;
-                    admin::run(command, &config).await
-                }
-                Err(e) => Err(e),
-            }
-        }
+        Some(Command::Admin { command, db }) => match admin_config(&db) {
+            Ok(config) => admin::run(command, &config).await,
+            Err(e) => Err(e),
+        },
         Some(Command::Migrate(args)) => migrate(args).await,
         Some(Command::Healthcheck { url }) => healthcheck(&url).await,
         Some(Command::Version) => {

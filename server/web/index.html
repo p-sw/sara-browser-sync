@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Sara Sync</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div id="loading" class="loading" aria-busy="true"></div>
+
+<main id="signin" class="signin" hidden>
+  <div class="card signin-card">
+    <img src="/icon.svg" alt="" class="signin-logo" width="48" height="48">
+    <h1 data-t="signin_title"></h1>
+    <p class="muted" data-t="signin_text"></p>
+    <pre class="command"><code>sudo sara-sync-admin web-link</code></pre>
+    <p id="signin-error" class="error" hidden></p>
+    <select class="lang-select" aria-label="Language"></select>
+  </div>
+</main>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#overview">
+        <img src="/icon.svg" alt="" width="28" height="28">
+        <span>Sara Sync</span>
+      </a>
+      <nav class="tabs" aria-label="Sections">
+        <a href="#overview" data-page="overview" data-t="nav_overview"></a>
+        <a href="#accounts" data-page="accounts" data-t="nav_accounts"></a>
+        <a href="#invites" data-page="invites" data-t="nav_invites"></a>
+      </nav>
+      <div class="topbar-end">
+        <select class="lang-select" aria-label="Language"></select>
+        <button id="signout" class="button ghost" type="button" data-t="sign_out"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <section id="page-overview" class="page" hidden>
+      <div class="stats" id="stats"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-t="info_title"></h2>
+          <dl class="info" id="info"></dl>
+        </div>
+        <div class="card">
+          <h2 data-t="backup_title"></h2>
+          <p class="muted" data-t="backup_text"></p>
+          <button id="backup" class="button" type="button" data-t="backup_button"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-accounts" class="page" hidden>
+      <div class="card flush">
+        <table class="table" id="users-table">
+          <thead>
+            <tr>
+              <th data-t="col_email"></th>
+              <th data-t="col_devices" class="num"></th>
+              <th data-t="col_last_sync"></th>
+              <th data-t="col_data" class="num hide-narrow"></th>
+              <th data-t="col_created" class="hide-narrow"></th>
+              <th class="actions"></th>
+            </tr>
+          </thead>
+          <tbody id="users"></tbody>
+        </table>
+        <p class="empty muted" id="users-empty" data-t="accounts_empty" hidden></p>
+      </div>
+    </section>
+
+    <section id="page-invites" class="page" hidden>
+      <div class="card">
+        <h2 data-t="invite_new_title"></h2>
+        <form id="invite-form" class="form-row">
+          <label>
+            <span data-t="invite_uses"></span>
+            <input type="number" name="uses" min="1" max="10000" value="1" required>
+          </label>
+          <label>
+            <span data-t="invite_expires"></span>
+            <select name="expires"></select>
+          </label>
+          <button class="button primary" type="submit" data-t="invite_make"></button>
+        </form>
+      </div>
+      <div class="card flush">
+        <div class="card-head">
+          <h2 data-t="invites_active"></h2>
+          <p class="muted small" data-t="invites_note"></p>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th data-t="col_created"></th>
+              <th data-t="col_uses_left" class="num"></th>
+              <th data-t="col_expires"></th>
+              <th class="actions"></th>
+            </tr>
+          </thead>
+          <tbody id="invites"></tbody>
+        </table>
+        <p class="empty muted" id="invites-empty" data-t="invites_empty" hidden></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dialog" class="dialog">
+  <form method="dialog" class="dialog-body" id="dialog-form">
+    <h2 id="dialog-title"></h2>
+    <div id="dialog-content"></div>
+    <div class="dialog-actions" id="dialog-actions"></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

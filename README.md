@@ -12,6 +12,7 @@ It is one program with a built-in database (SQLite). Install it and it runs as a
 - [Connect Sara Browser](#connect-sara-browser)
 - [Use it from other devices (HTTPS)](#use-it-from-other-devices-https)
 - [Accounts and invite codes](#accounts-and-invite-codes)
+- [Manage it in a web browser](#manage-it-in-a-web-browser)
 - [Settings](#settings)
 - [Back up and restore](#back-up-and-restore)
 - [Update and uninstall](#update-and-uninstall)
@@ -104,8 +105,42 @@ New accounts need an invite code by default. Run admin commands with `sudo sara-
 | `delete-user <email>` | Deletes an account and its data |
 | `stats` | Shows accounts, devices, records and stored bytes |
 | `backup <file>` | Writes a consistent copy of the database |
+| `web` | Opens the admin website until Ctrl+C ([below](#manage-it-in-a-web-browser)) |
+| `web-link` | Prints a sign-in link for the admin website service |
 
 To let anyone create an account, set `SARA_SYNC_REGISTRATION=open` (`closed` stops sign-ups).
+
+## Manage it in a web browser
+
+The admin website shows accounts, devices and stored data, makes invite and reset codes, deletes
+accounts and downloads a backup.
+
+**Now and then.** Run this on the server. It prints a sign-in link and keeps the website open
+until you press Ctrl+C.
+
+```sh
+sudo sara-sync-admin web
+```
+
+**Always on.** Run it as a service and get a sign-in link when you need one. A link works once,
+within 15 minutes.
+
+```sh
+sudo systemctl enable --now sara-sync-web
+sudo sara-sync-admin web-link
+```
+
+To turn it off: `sudo systemctl disable --now sara-sync-web`.
+
+**From another computer.** The website listens on `127.0.0.1:8081` (this computer only). Open an
+SSH tunnel, then open the link on your computer:
+
+```sh
+ssh -L 8081:127.0.0.1:8081 you@your-server
+```
+
+To use another address, set `SARA_SYNC_ADMIN_LISTEN` in `/etc/sara-sync-server/config` (the
+website uses plain HTTP).
 
 ## Settings
 
@@ -123,6 +158,7 @@ All settings are environment variables in `/etc/sara-sync-server/config`.
 | `SARA_SYNC_PUBLIC_URL` | from the above | The address devices use |
 | `SARA_SYNC_TRUSTED_PROXIES` | | Reverse proxy IPs, comma-separated |
 | `SARA_SYNC_DATA_DIR` | `/var/lib/sara-sync-server` | Database and certificates |
+| `SARA_SYNC_ADMIN_LISTEN` | `127.0.0.1:8081` | Admin website address |
 | `SARA_SYNC_LOG` | `info` | Log level (`journalctl -u sara-sync-server`) |
 
 ## Back up and restore

@@ -372,6 +372,12 @@ pub trait StorageTx: Send + Sized + 'static {
         code_hash: &str,
         now_ms: i64,
     ) -> impl Future<Output = StorageResult<bool>> + Send;
+    /// Invites with uses left that have not expired, newest first (admin website).
+    fn list_invites(
+        &mut self,
+        now_ms: i64,
+    ) -> impl Future<Output = StorageResult<Vec<InviteRow>>> + Send;
+    fn delete_invite(&mut self, code_hash: &str) -> impl Future<Output = StorageResult<()>> + Send;
     fn meta_get(&mut self, key: &str)
         -> impl Future<Output = StorageResult<Option<String>>> + Send;
     fn meta_put(
