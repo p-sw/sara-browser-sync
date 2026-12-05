@@ -373,6 +373,17 @@ async fn round_trips<S: Storage>(s: &S) {
     assert!(tx.take_invite("i2", 999).await.unwrap());
     assert!(!tx.take_invite("i2", 1_000).await.unwrap(), "expired");
     assert!(!tx.take_invite("unknown", 1).await.unwrap());
+    // the admin website lists live invites (newest first) and deletes them
+    let inv3 =
+        InviteRow { code_hash: "i3".to_string(), uses_left: 1, expires_ms: None, created_ms: 7 };
+    tx.put_invite(&inv3).await.unwrap();
+    let live = |rows: Vec<InviteRow>| rows.into_iter().map(|r| r.code_hash).collect::<Vec<_>>();
+    assert_eq!(live(tx.list_invites(999).await.unwrap()), ["i3", "i2"], "i1 is used up");
+    assert_eq!(live(tx.list_invites(1_000).await.unwrap()), ["i3"], "i2 expired");
+    tx.delete_invite("i3").await.unwrap();
+    tx.delete_invite("unknown").await.unwrap();
+    assert!(!tx.take_invite("i3", 10).await.unwrap(), "deleted");
+    assert_eq!(live(tx.list_invites(999).await.unwrap()), ["i2"]);
 
     tx.meta_put("server_secret", "v1").await.unwrap();
     tx.meta_put("server_secret", "v2").await.unwrap();
@@ -795,7 +806,7 @@ async fn migrations_backup_copy() {
     }
     let (users, _deleted) = fill(&src).await;
     let want = dump(&src, &users).await;
-    assert!(want.contains("Some(\"1\")"), "schema_version 1 recorded");
+    assert!(want.contains("Some(\"2\")"), "schema_version 2 recorded");
     assert!(want.contains("inv-1 3\ninv-2 1\n"));
     assert_eq!(dump(&src, &users).await, want, "dump has no side effects");
 

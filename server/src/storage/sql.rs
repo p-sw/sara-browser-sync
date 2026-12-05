@@ -25,8 +25,10 @@ pub(crate) const BATCH_COLS: &str = "user_id, id, collection, created_ms";
 pub(crate) const INVITE_COLS: &str = "code_hash, uses_left, expires_ms, created_ms";
 
 /// Embedded migrations, in order: `(version, sql)`.
-pub(crate) const MIGRATIONS: &[(i64, &str)] =
-    &[(1, include_str!("../../migrations/sqlite/0001_init.sql"))];
+pub(crate) const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("../../migrations/sqlite/0001_init.sql")),
+    (2, include_str!("../../migrations/sqlite/0002_admin_web.sql")),
+];
 
 /// `server_meta` key of the applied schema version.
 pub const SCHEMA_VERSION_KEY: &str = "schema_version";
@@ -121,6 +123,15 @@ macro_rules! sql_storage_tx {
                 sync_id: r.try_get("sync_id").map_err($err)?,
                 seq: to_u64(r.try_get("seq").map_err($err)?)?,
                 verified: r.try_get("verified").map_err($err)?,
+                created_ms: r.try_get("created_ms").map_err($err)?,
+            })
+        }
+
+        fn invite_from(r: &$row) -> StorageResult<InviteRow> {
+            Ok(InviteRow {
+                code_hash: r.try_get("code_hash").map_err($err)?,
+                uses_left: to_u32(r.try_get("uses_left").map_err($err)?)?,
+                expires_ms: r.try_get("expires_ms").map_err($err)?,
                 created_ms: r.try_get("created_ms").map_err($err)?,
             })
         }
@@ -856,6 +867,30 @@ macro_rules! sql_storage_tx {
                     .bind(code_hash)
                     .bind(now_ms);
                     Ok(self.exec(q).await? == 1)
+                }
+            }
+
+            fn list_invites(
+                &mut self,
+                now_ms: i64,
+            ) -> impl Future<Output = StorageResult<Vec<InviteRow>>> + Send {
+                async move {
+                    let sql = format!(
+                        "SELECT {INVITE_COLS} FROM invites WHERE uses_left > 0 \
+                         AND (expires_ms IS NULL OR expires_ms > $1) \
+                         ORDER BY created_ms DESC, code_hash"
+                    );
+                    rows(self.fetch_all(sqlx::query(&sql).bind(now_ms)).await?, invite_from)
+                }
+            }
+
+            fn delete_invite(
+                &mut self,
+                code_hash: &str,
+            ) -> impl Future<Output = StorageResult<()>> + Send {
+                async move {
+                    let q = sqlx::query("DELETE FROM invites WHERE code_hash = $1").bind(code_hash);
+                    self.exec(q).await.map(|_| ())
                 }
             }
 

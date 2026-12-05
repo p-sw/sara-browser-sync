@@ -4,6 +4,8 @@
 #   sara-sync-admin invite            # print an invite code
 #   sara-sync-admin list-users
 #   sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
+#   sara-sync-admin web               # the admin website until Ctrl+C (prints a sign-in link)
+#   sara-sync-admin web-link          # a sign-in link for the sara-sync-web service
 #   sara-sync-admin --help
 set -eu
 conf=/etc/sara-sync-server/config
@@ -19,5 +21,6 @@ if [ "$(id -un)" = sara-sync ]; then
 elif [ "$(id -u)" = 0 ]; then
     exec runuser -u sara-sync -- env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" "$bin" admin "$@"
 else
-    exec sudo -u sara-sync env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" "$bin" admin "$@"
+    exec sudo -u sara-sync env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" \
+        SARA_SYNC_ADMIN_LISTEN="${SARA_SYNC_ADMIN_LISTEN:-127.0.0.1:8081}" "$bin" admin "$@"
 fi

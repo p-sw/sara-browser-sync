@@ -35,6 +35,9 @@ rustls-acme.workspace = true
 axum-server.workspace = true
 rustls.workspace = true
 futures-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
 
 [dev-dependencies]
 tower.workspace = true
+tokio = { workspace = true, features = ["process"] }

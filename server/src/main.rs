@@ -19,6 +19,7 @@ use sara_sync_server::hasher::Argon2Hasher;
 use sara_sync_server::http::{router, AppState};
 use sara_sync_server::service::spawn_maintenance;
 use sara_sync_server::storage::Storage;
+use sara_sync_server::util::shutdown_signal;
 use sara_sync_server::{Production, Shared};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -100,6 +101,9 @@ struct ServeArgs {
     /// Seconds between maintenance runs (TTL expiry, tombstone purge, cleanup).
     #[arg(long, env = "SARA_SYNC_MAINTENANCE_SECS", default_value_t = 600)]
     maintenance_secs: u64,
+    /// The admin website the API forwards `/admin/` to while it runs.
+    #[arg(long, env = "SARA_SYNC_ADMIN_LISTEN", default_value = sara_sync_server::web::DEFAULT_LISTEN)]
+    admin_listen: SocketAddr,
     /// Development mode: open registration, no email verification.
     #[arg(long)]
     dev: bool,
@@ -155,6 +159,20 @@ fn config_from(args: &ServeArgs) -> Result<ServerConfig, String> {
     Ok(config)
 }
 
+/// The server's settings for admin commands, which need no public URL: the
+/// website shows the real one when the settings give one.
+fn admin_config(args: &ServeArgs) -> Result<ServerConfig, String> {
+    if let Ok(config) = config_from(args) {
+        return Ok(config);
+    }
+    let mut config = config_from(&ServeArgs { dev: true, ..args.clone() })?;
+    config.dev = args.dev;
+    if !args.dev && args.registration.is_none() {
+        config.registration = Registration::Invite;
+    }
+    Ok(config)
+}
+
 fn tls_from(args: &ServeArgs) -> Result<tls::Tls, String> {
     let domains: Vec<String> =
         args.domain.iter().map(|d| d.trim().to_string()).filter(|d| !d.is_empty()).collect();
@@ -178,6 +196,7 @@ async fn run<S: Storage>(
     config: ServerConfig,
     tls: tls::Tls,
     https_listen: SocketAddr,
+    admin_listen: SocketAddr,
 ) -> Result<(), String> {
     storage.migrate().await.map_err(|e| format!("migrate: {e}"))?;
     let listener = tokio::net::TcpListener::bind(config.listen)
@@ -190,7 +209,8 @@ async fn run<S: Storage>(
         Shared::<Production<S>>::new(storage, SystemClock, Argon2Hasher, LogMailer, config);
     let state = AppState::new(shared);
     let maintenance = spawn_maintenance(state.sync.clone(), every);
-    let app = router(state);
+    let https = public_url.starts_with("https://");
+    let app = router(state).merge(sara_sync_server::web::proxy_router(admin_listen, https));
     let handle = axum_server::Handle::<SocketAddr>::new();
     let https = if tls.is_on() {
         tracing::info!(%https_listen, ?tls, "https");
@@ -224,7 +244,7 @@ async fn run<S: Storage>(
 async fn serve(args: ServeArgs) -> Result<(), String> {
     let config = config_from(&args)?;
     let tls = tls_from(&args)?;
-    run(admin::open(&config).await?, config, tls, args.https_listen).await
+    run(admin::open(&config).await?, config, tls, args.https_listen, args.admin_listen).await
 }
 
 async fn migrate(args: ServeArgs) -> Result<(), String> {
@@ -263,29 +283,6 @@ async fn healthcheck(url: &str) -> Result<(), String> {
         .map_err(|_| format!("{url}: timeout"))?
 }
 
-async fn shutdown_signal() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{signal, SignalKind};
-        match signal(SignalKind::terminate()) {
-            Ok(mut term) => {
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => {}
-                    _ = term.recv() => {}
-                }
-            }
-            Err(_) => {
-                let _ = tokio::signal::ctrl_c().await;
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-    }
-    tracing::info!("shutting down");
-}
-
 #[tokio::main]
 async fn main() -> ExitCode {
     let filter = tracing_subscriber::EnvFilter::try_from_env("SARA_SYNC_LOG")
@@ -300,16 +297,10 @@ async fn main() -> ExitCode {
     let result = match cli.command {
         None => serve(cli.serve).await,
         Some(Command::Serve(args)) => serve(args).await,
-        Some(Command::Admin { command, db }) => {
-            // admin commands do not need a public URL
-            match config_from(&ServeArgs { dev: true, ..db.clone() }) {
-                Ok(mut config) => {
-                    config.dev = db.dev;
-                    admin::run(command, &config).await
-                }
-                Err(e) => Err(e),
-            }
-        }
+        Some(Command::Admin { command, db }) => match admin_config(&db) {
+            Ok(config) => admin::run(command, &config).await,
+            Err(e) => Err(e),
+        },
         Some(Command::Migrate(args)) => migrate(args).await,
         Some(Command::Healthcheck { url }) => healthcheck(&url).await,
         Some(Command::Version) => {
