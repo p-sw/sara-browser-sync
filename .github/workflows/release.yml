@@ -1,25 +1,33 @@
-# Release binaries for the curl installer (install.sh) and the tag the SaraOS
-# package builds from. Bump `version` in Cargo.toml ([workspace.package]) in a
-# PR and merge it: on main this workflow sees that tag v<version> does not exist
-# yet, builds static (musl) sara-sync-server for x86_64 and aarch64 with
-# cargo-zigbuild, packs each with packaging/, and creates the tag and the GitHub
-# release with the archives + SHA256SUMS. Nothing to tag by hand, so the tag and
-# Cargo.toml can't disagree. SaraOS's upstream-update workflow then opens the
-# sara-sync-server package PR from the new tag.
+# Release button: Actions → "Release" → Run workflow (from main).
+#
+#   version empty   last version + 1 in the last number (0.2.0 → 0.2.1)
+#   version 0.3.0   that version (for a minor or major release)
+#
+# The run checks that main's CI passed, writes the version into Cargo.toml ([workspace.package])
+# and Cargo.lock, commits that to main as github-actions[bot], builds static (musl)
+# sara-sync-server for x86_64 and aarch64 with cargo-zigbuild, smoke-tests it, packs each with
+# packaging/, and creates tag v<version> and the GitHub release (archives + install.sh +
+# SHA256SUMS, marked latest for install.sh). Nobody edits the version by hand, so the tag and
+# Cargo.toml can't disagree. SaraOS's upstream-update workflow then opens the sara-sync-server
+# package PR from the new tag (daily, or run it by hand).
+#
+# If a run fails after the version commit, press the button again with the version empty: a
+# Cargo.toml version that has no tag yet is released as it is, without another bump.
 name: Release
+run-name: "Release ${{ inputs.version || '(next)' }}"
 
 on:
-  push:
-    branches: [main]
-    paths: ["Cargo.toml"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Existing tag to rebuild, e.g. v0.1.0 (empty: the Cargo.toml version on main)"
+      version:
+        description: "Version, e.g. 0.3.0. Empty: last version + 1 (0.2.0 → 0.2.1)"
+        type: string
         required: false
+        default: ""
 
 permissions:
-  contents: write
+  contents: write # version commit on main, tag, release
+  actions: read # main CI result
 
 concurrency:
   group: release
@@ -27,36 +35,48 @@ concurrency:
 
 jobs:
   version:
+    name: Version (CI check, bump on main)
+    if: github.ref == 'refs/heads/main'
     runs-on: namespace-profile-ci
-    timeout-minutes: 5
+    timeout-minutes: 70
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-      sha: ${{ steps.tag.outputs.sha }}
+      tag: ${{ steps.bump.outputs.tag }}
+      sha: ${{ steps.bump.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
-      INPUT: ${{ github.event.inputs.tag }}
+      INPUT: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.sha }}
-      - name: Tag to release
-        id: tag
+          fetch-depth: 0
+
+      - name: main CI passed
         run: |
-          v=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::cannot read [workspace.package] version from Cargo.toml: '$v'"; exit 1; }
-          if [ -n "$INPUT" ]; then
-            test "v$v" = "$INPUT" || { echo "::error::Cargo.toml at $INPUT says $v"; exit 1; }
-            echo "Rebuilding $INPUT"
-          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" >/dev/null 2>&1; then
-            echo "v$v is already released; nothing to do."
-            exit 0
-          fi
-          echo "tag=v$v" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Docs-only commits don't run CI, so look at the latest CI run on main; wait if it is running.
+          for _ in $(seq 120); do
+            read -r sha status conclusion url < <(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.head_sha) \(.status) \(.conclusion) \(.html_url)"')
+            if [ -z "$sha" ]; then echo "::error::no CI run on main"; exit 1; fi
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" != success ]; then
+                echo "::error::main CI (${sha::7}) is $conclusion. Fix it and press the button again: $url"; exit 1
+              fi
+              echo "main CI passed (${sha::7})"; exit 0
+            fi
+            echo "main CI (${sha::7}) is running; waiting"
+            sleep 30
+          done
+          echo "::error::main CI did not finish within 60 minutes"; exit 1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Choose the version and commit it to main
+        id: bump
+        run: scripts/release-version.sh "$INPUT"
 
   build:
     needs: version
-    if: needs.version.outputs.tag != ''
     runs-on: namespace-profile-ci
     timeout-minutes: 45
     env:
@@ -101,11 +121,12 @@ jobs:
           tar -xzf dist/sara-sync-server-x86_64-linux.tar.gz -C "$d"
           bin="$d/sara-sync-server-x86_64-linux/sara-sync-server"
           "$bin" version
+          "$bin" version | grep -qF "${TAG#v}" || { echo "::error::the binary does not report ${TAG#v}"; exit 1; }
           "$bin" --listen 127.0.0.1:18080 --data "$d/data" & pid=$!
           for _ in $(seq 30); do "$bin" healthcheck --url http://127.0.0.1:18080/healthz && break; sleep 1; done
           bash scripts/smoke-test.sh --invite "$(SARA_SYNC_DATA_DIR="$d/data" "$bin" admin invite | tail -n 1)" http://127.0.0.1:18080
           kill "$pid"
-      - name: Publish the release (creates the tag on this commit)
+      - name: Publish the release (creates the tag on the version commit)
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.version.outputs.sha }}
@@ -113,5 +134,6 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --target "$SHA" --title "$TAG" --generate-notes
+            gh release create "$TAG" dist/* --target "$SHA" --title "$TAG" --generate-notes --latest
           fi
+          echo "### Released [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
