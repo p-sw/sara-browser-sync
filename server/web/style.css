@@ -315,10 +315,13 @@ tr[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 .toast.error { color: var(--danger); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
 
+@media (max-width: 900px) {
+  .table .hide-narrow { display: none; }
+}
+
 @media (max-width: 720px) {
   .topbar-inner { padding: 10px 0; }
   .tabs { order: 3; width: 100%; }
-  .table .hide-narrow { display: none; }
   .table th:first-child, .table td:first-child { padding-left: 16px; }
   .table th:last-child, .table td:last-child { padding-right: 16px; }
 }
