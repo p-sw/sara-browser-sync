@@ -6,7 +6,7 @@
 # http:// for localhost); a reverse proxy can forward to it.
 SARA_SYNC_LISTEN=127.0.0.1:8080
 
-# Who may create an account: invite (codes from `sara-sync-admin invite`),
+# Who may create an account: invite (codes from `sara-sync-admin`),
 # open, or closed.
 SARA_SYNC_REGISTRATION=invite
 
@@ -25,12 +25,6 @@ SARA_SYNC_REGISTRATION=invite
 # proxy's IP so rate limits see the real client.
 #SARA_SYNC_PUBLIC_URL=https://sync.example.com
 #SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
-
-# Admin website (`sara-sync-admin web`, or the sara-sync-web service).
-# With HTTPS above it also opens at https://<your domain>/admin/ while it runs.
-# 127.0.0.1 = this computer only; without HTTPS use an SSH tunnel:
-#   ssh -L 8081:127.0.0.1:8081 <this server>
-#SARA_SYNC_ADMIN_LISTEN=127.0.0.1:8081
 
 # Log level (error, warn, info, debug).
 #SARA_SYNC_LOG=info

@@ -44,10 +44,13 @@ struct Cli {
 enum Command {
     /// Serve the API (the default without a subcommand).
     Serve(ServeArgs),
-    /// Administration (invites, accounts, backup, stats).
+    /// Administration: the interactive admin screen, or a command for scripts.
     Admin {
         #[command(subcommand)]
-        command: AdminCommand,
+        command: Option<AdminCommand>,
+        /// Language of the admin screen (en, ko, ja, zh); the locale by default.
+        #[arg(long, env = "SARA_SYNC_ADMIN_LANG")]
+        lang: Option<String>,
         #[command(flatten)]
         db: ServeArgs,
     },
@@ -101,9 +104,6 @@ struct ServeArgs {
     /// Seconds between maintenance runs (TTL expiry, tombstone purge, cleanup).
     #[arg(long, env = "SARA_SYNC_MAINTENANCE_SECS", default_value_t = 600)]
     maintenance_secs: u64,
-    /// The admin website the API forwards `/admin/` to while it runs.
-    #[arg(long, env = "SARA_SYNC_ADMIN_LISTEN", default_value = sara_sync_server::web::DEFAULT_LISTEN)]
-    admin_listen: SocketAddr,
     /// Development mode: open registration, no email verification.
     #[arg(long)]
     dev: bool,
@@ -160,7 +160,7 @@ fn config_from(args: &ServeArgs) -> Result<ServerConfig, String> {
 }
 
 /// The server's settings for admin commands, which need no public URL: the
-/// website shows the real one when the settings give one.
+/// admin screen shows the real one when the settings give one.
 fn admin_config(args: &ServeArgs) -> Result<ServerConfig, String> {
     if let Ok(config) = config_from(args) {
         return Ok(config);
@@ -196,7 +196,6 @@ async fn run<S: Storage>(
     config: ServerConfig,
     tls: tls::Tls,
     https_listen: SocketAddr,
-    admin_listen: SocketAddr,
 ) -> Result<(), String> {
     storage.migrate().await.map_err(|e| format!("migrate: {e}"))?;
     let listener = tokio::net::TcpListener::bind(config.listen)
@@ -209,8 +208,7 @@ async fn run<S: Storage>(
         Shared::<Production<S>>::new(storage, SystemClock, Argon2Hasher, LogMailer, config);
     let state = AppState::new(shared);
     let maintenance = spawn_maintenance(state.sync.clone(), every);
-    let https = public_url.starts_with("https://");
-    let app = router(state).merge(sara_sync_server::web::proxy_router(admin_listen, https));
+    let app = router(state);
     let handle = axum_server::Handle::<SocketAddr>::new();
     let https = if tls.is_on() {
         tracing::info!(%https_listen, ?tls, "https");
@@ -244,7 +242,7 @@ async fn run<S: Storage>(
 async fn serve(args: ServeArgs) -> Result<(), String> {
     let config = config_from(&args)?;
     let tls = tls_from(&args)?;
-    run(admin::open(&config).await?, config, tls, args.https_listen, args.admin_listen).await
+    run(admin::open(&config).await?, config, tls, args.https_listen).await
 }
 
 async fn migrate(args: ServeArgs) -> Result<(), String> {
@@ -297,8 +295,8 @@ async fn main() -> ExitCode {
     let result = match cli.command {
         None => serve(cli.serve).await,
         Some(Command::Serve(args)) => serve(args).await,
-        Some(Command::Admin { command, db }) => match admin_config(&db) {
-            Ok(config) => admin::run(command, &config).await,
+        Some(Command::Admin { command, lang, db }) => match admin_config(&db) {
+            Ok(config) => admin::run(command, lang, &config).await,
             Err(e) => Err(e),
         },
         Some(Command::Migrate(args)) => migrate(args).await,

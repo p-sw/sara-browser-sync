@@ -6,10 +6,9 @@
 # On SaraOS it installs the `sara-sync-server` package with pacman. Elsewhere it
 # downloads the release binary from GitHub, checks its SHA-256, and installs:
 #   /usr/local/bin/sara-sync-server, /usr/local/bin/sara-sync-admin
-#   /etc/systemd/system/sara-sync-server.service, /etc/systemd/system/sara-sync-web.service
+#   /etc/systemd/system/sara-sync-server.service
 #   /etc/sysusers.d/sara-sync-server.conf, /etc/sara-sync-server/config (kept if it exists)
-# then starts the server (the admin website service stays off until you enable
-# it). Running it again updates the binary.
+# then starts the server. Running it again updates the binary.
 #
 # Options (after `sh -s --` when piped):
 #   --version vX.Y.Z   install that release instead of the latest
@@ -105,8 +104,11 @@ src=$tmp/sara-sync-server-$arch-linux
 
 was_active=0
 systemctl is-active --quiet sara-sync-server.service && was_active=1
-web_active=0
-systemctl is-active --quiet sara-sync-web.service && web_active=1
+# 0.2.0's admin website service is gone (the admin screen is `sara-sync-admin`).
+if [ -e /etc/systemd/system/sara-sync-web.service ]; then
+    systemctl disable --now sara-sync-web.service 2>/dev/null || true
+    rm -f /etc/systemd/system/sara-sync-web.service
+fi
 
 install -Dm755 "$src/sara-sync-server" "$PREFIX/bin/sara-sync-server"
 install -Dm755 "$src/packaging/sara-sync-admin" "$PREFIX/bin/sara-sync-admin"
@@ -136,9 +138,6 @@ if [ "$start" = 1 ]; then
         systemctl start sara-sync-server.service
     fi
 fi
-if [ "$web_active" = 1 ]; then
-    systemctl restart sara-sync-web.service
-fi
 
 say ""
 say "Installed $("$PREFIX/bin/sara-sync-server" version)."
@@ -146,4 +145,4 @@ if [ "$start" = 1 ]; then
     say "The service is running: systemctl status sara-sync-server"
 fi
 say "Settings: /etc/sara-sync-server/config   Invite code: sudo sara-sync-admin invite"
-say "Admin website: sudo sara-sync-admin web"
+say "Accounts, invite codes and backups: sudo sara-sync-admin"

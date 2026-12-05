@@ -43,9 +43,10 @@ rustls-acme = { version = "0.15", default-features = false, features = ["ring", 
 axum-server = { version = "0.8", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 futures-util = { version = "0.3", default-features = false }
-# The sync server forwards https://<domain>/admin/ to the admin website.
-hyper = { version = "1", features = ["client", "http1"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
+# The interactive admin screen (`sara-sync-admin`).
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+unicode-width = "0.2"
+jiff = "0.2"
 
 [profile.dev.package.argon2]
 opt-level = 3

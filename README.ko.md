@@ -11,8 +11,7 @@
 - [설치](#설치)
 - [Sara Browser 연결하기](#sara-browser-연결하기)
 - [다른 기기에서 쓰기 (HTTPS)](#다른-기기에서-쓰기-https)
-- [계정과 초대 코드](#계정과-초대-코드)
-- [웹 브라우저로 관리하기](#웹-브라우저로-관리하기)
+- [계정과 초대 코드 관리하기](#계정과-초대-코드-관리하기)
 - [설정](#설정)
 - [백업과 복원](#백업과-복원)
 - [업데이트와 삭제](#업데이트와-삭제)
@@ -93,9 +92,45 @@ SARA_SYNC_PUBLIC_URL=https://sync.example.com
 SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 ```
 
-## 계정과 초대 코드
+## 계정과 초대 코드 관리하기
 
-기본값은 초대 코드가 있어야 계정을 만들 수 있어요. 관리 명령은 `sudo sara-sync-admin`으로 실행해요.
+서버에서 실행해요(다른 컴퓨터에서는 SSH로 접속해서). 터미널에 관리 화면이 열리고, 키보드만으로 다룰 수 있어요.
+
+```sh
+sudo sara-sync-admin
+```
+
+![관리 화면, 계정](docs/images/admin-accounts.png)
+
+화면은 세 가지예요. **개요**(합계, 서버 주소, 데이터베이스 크기), **계정**(기기, 마지막 동기화, 저장된 데이터),
+**초대 코드**. 아래 입력 칸에 `/`를 입력하면 명령이 나와요.
+
+| 이럴 때 | 이렇게 해요 |
+|---|---|
+| 초대 코드 만들기 | `/invite`, 쓸 수 있는 횟수와 만료를 고르고 Enter. **복사**하면 클립보드에 들어가요 |
+| 비밀번호와 복구 키를 모두 잃은 사람 돕기 | **계정**에서 계정을 고르고 Enter, **초기화 코드**. 코드를 쓰면 동기화된 데이터가 지워져요 |
+| 계정 삭제 | 계정을 고르고 Enter, **계정 삭제**, 이메일 입력 |
+| 초대 코드 삭제 | **초대 코드**에서 코드를 고르고 Enter |
+| 계정 찾기 | **계정**에서 이메일 일부를 입력 |
+| 백업 | `/backup` ([백업과 복원](#백업과-복원)) |
+
+| 키 | |
+|---|---|
+| `↑` `↓` | 움직이기 |
+| `Enter` | 열기, 확인 |
+| `Tab`, `←` `→` | 다음 화면 |
+| `/` | 명령 (`Tab`으로 완성) |
+| `Esc` | 뒤로 |
+| `Ctrl+C` | 끝내기 |
+
+화면은 시스템 언어(영어, 한국어, 일본어, 중국어)를 따라요. `--lang ko`처럼 정할 수도 있어요.
+
+기본값은 초대 코드가 있어야 계정을 만들 수 있어요. 누구나 계정을 만들게 하려면 `SARA_SYNC_REGISTRATION=open`,
+가입을 막으려면 `closed`로 해요.
+
+### 스크립트용 명령
+
+`sudo sara-sync-admin <명령>`은 화면 없이 같은 일을 해요.
 
 | 명령 | 하는 일 |
 |---|---|
@@ -105,41 +140,6 @@ SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 | `delete-user <이메일>` | 계정과 데이터를 지워요 |
 | `stats` | 계정·기기·레코드 수와 저장한 용량을 보여 줘요 |
 | `backup <파일>` | 데이터베이스를 그대로 복사해요 |
-| `web` | Ctrl+C를 누를 때까지 관리 웹사이트를 열어요 ([아래](#웹-브라우저로-관리하기)) |
-| `web-link` | 관리 웹사이트 서비스의 로그인 링크를 출력해요 |
-
-누구나 계정을 만들게 하려면 `SARA_SYNC_REGISTRATION=open`, 가입을 막으려면 `closed`로 해요.
-
-## 웹 브라우저로 관리하기
-
-관리 웹사이트에서 계정·기기·저장한 용량을 보고, 초대 코드와 초기화 코드를 만들고, 계정을 지우고,
-백업을 내려받아요.
-
-**필요할 때만.** 서버에서 실행하면 로그인 링크를 출력하고, Ctrl+C를 누를 때까지 웹사이트가 열려 있어요.
-
-```sh
-sudo sara-sync-admin web
-```
-
-**계속 켜 두기.** 서비스로 실행하고, 필요할 때 로그인 링크를 받아요. 링크는 15분 안에 한 번만 쓸 수 있어요.
-
-```sh
-sudo systemctl enable --now sara-sync-web
-sudo sara-sync-admin web-link
-```
-
-끄려면 `sudo systemctl disable --now sara-sync-web`.
-
-**다른 컴퓨터에서.** [HTTPS](#다른-기기에서-쓰기-https)를 설정했으면 웹사이트가 떠 있는 동안
-`https://<도메인>/admin/`으로도 열려요(같은 포트와 인증서). 명령이 이 링크를 먼저 출력해요. HTTPS가 없으면
-`127.0.0.1:8081`(이 컴퓨터만)에서 열리니 SSH 터널을 연 뒤 내 컴퓨터에서 링크를 여세요.
-
-```sh
-ssh -L 8081:127.0.0.1:8081 you@your-server
-```
-
-다른 주소를 쓰려면 `/etc/sara-sync-server/config`에 `SARA_SYNC_ADMIN_LISTEN`을 적어요 (웹사이트는 HTTP로
-열려요).
 
 ## 설정
 
@@ -157,12 +157,11 @@ ssh -L 8081:127.0.0.1:8081 you@your-server
 | `SARA_SYNC_PUBLIC_URL` | 위 설정에서 정함 | 기기가 접속하는 주소 |
 | `SARA_SYNC_TRUSTED_PROXIES` | | 리버스 프록시 IP (쉼표로 여러 개) |
 | `SARA_SYNC_DATA_DIR` | `/var/lib/sara-sync-server` | 데이터베이스와 인증서 |
-| `SARA_SYNC_ADMIN_LISTEN` | `127.0.0.1:8081` | 관리 웹사이트 주소 |
 | `SARA_SYNC_LOG` | `info` | 로그 수준 (`journalctl -u sara-sync-server`) |
 
 ## 백업과 복원
 
-서버가 돌아가는 중에도 백업할 수 있어요.
+서버가 돌아가는 중에도 백업할 수 있어요. 관리 화면에서 `/backup`을 쓰거나 이렇게 해요.
 
 ```sh
 sudo sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
@@ -208,3 +207,4 @@ cargo test --workspace --locked
 ## 라이선스
 
 MIT. [LICENSE](LICENSE)를 보세요.
+

@@ -17,8 +17,8 @@ pub mod hasher;
 pub mod http;
 pub mod service;
 pub mod storage;
+pub mod tui;
 pub mod util;
-pub mod web;
 
 use std::sync::Arc;
 

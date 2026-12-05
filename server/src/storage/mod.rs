@@ -372,7 +372,7 @@ pub trait StorageTx: Send + Sized + 'static {
         code_hash: &str,
         now_ms: i64,
     ) -> impl Future<Output = StorageResult<bool>> + Send;
-    /// Invites with uses left that have not expired, newest first (admin website).
+    /// Invites with uses left that have not expired, newest first (admin screen).
     fn list_invites(
         &mut self,
         now_ms: i64,

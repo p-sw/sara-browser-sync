@@ -1,9 +1,10 @@
 // Copyright 2026 The Sara Browser Authors. MIT.
 // SPDX-License-Identifier: MIT
 
-//! `sara-sync-server admin …`. Admin commands open the SQLite database in
-//! the data directory directly (the server may be running: every command is
-//! one short transaction).
+//! `sara-sync-server admin …`. Without a command it opens the interactive
+//! admin screen ([`crate::tui`]); the commands are for scripts. Both open the
+//! SQLite database in the data directory directly (the server may be running:
+//! every command is one short transaction).
 
 use crate::auth::{AuthService, LogMailer};
 use crate::clock::SystemClock;
@@ -12,9 +13,7 @@ use crate::hasher::Argon2Hasher;
 use crate::storage::sqlite::SqliteStorage;
 use crate::storage::{Storage, StorageTx};
 use crate::{Production, Shared};
-use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::time::Duration;
 
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum AdminCommand {
@@ -35,20 +34,6 @@ pub enum AdminCommand {
     Backup { to: PathBuf },
     /// Accounts, devices, records and stored bytes.
     Stats,
-    /// Open the admin website until Ctrl+C and print a sign-in link.
-    Web {
-        /// Website address. From another computer, use an SSH tunnel to it.
-        #[arg(long, env = "SARA_SYNC_ADMIN_LISTEN", default_value = crate::web::DEFAULT_LISTEN)]
-        listen: SocketAddr,
-        /// Print no sign-in link (the sara-sync-web service; links come from `web-link`).
-        #[arg(long)]
-        no_link: bool,
-    },
-    /// Print a sign-in link for the admin website that already runs (the sara-sync-web service).
-    WebLink {
-        #[arg(long, env = "SARA_SYNC_ADMIN_LISTEN", default_value = crate::web::DEFAULT_LISTEN)]
-        listen: SocketAddr,
-    },
 }
 
 /// `sqlite://<data>/sara-sync.db`.
@@ -63,47 +48,21 @@ pub async fn open(config: &ServerConfig) -> Result<SqliteStorage, String> {
     SqliteStorage::open(&database_url(config)).await.map_err(|e| e.to_string())
 }
 
-pub async fn run(command: AdminCommand, config: &ServerConfig) -> Result<(), String> {
+/// A command, or the admin screen without one (`lang` = `--lang`).
+pub async fn run(
+    command: Option<AdminCommand>,
+    lang: Option<String>,
+    config: &ServerConfig,
+) -> Result<(), String> {
+    let Some(command) = command else {
+        return crate::tui::run(open(config).await?, config.clone(), lang).await;
+    };
     match command {
         AdminCommand::Backup { to } => {
             let s = open(config).await?;
             s.migrate().await.map_err(|e| e.to_string())?;
             s.backup(&to).await.map_err(|e| e.to_string())?;
             println!("backup written to {}", to.display());
-            Ok(())
-        }
-        AdminCommand::Web { listen, no_link } => {
-            let s = open(config).await?;
-            crate::web::serve(s, config.clone(), listen, !no_link, crate::util::shutdown_signal())
-                .await
-        }
-        AdminCommand::WebLink { listen } => {
-            let target = match listen.ip() {
-                ip if ip.is_unspecified() => crate::web::site_url(listen),
-                _ => format!("http://{listen}/"),
-            };
-            let reach = target.trim_start_matches("http://").trim_end_matches('/').to_string();
-            let up = tokio::time::timeout(
-                Duration::from_secs(3),
-                tokio::net::TcpStream::connect(reach.as_str()),
-            )
-            .await;
-            if !matches!(up, Ok(Ok(_))) {
-                return Err(format!(
-                    "the admin website does not run on {listen}. Open it for now with \
-                     `sara-sync-admin web`, or keep it running with \
-                     `systemctl enable --now sara-sync-web`"
-                ));
-            }
-            let s = open(config).await?;
-            s.migrate().await.map_err(|e| e.to_string())?;
-            let code = crate::web::new_login_code(&s).await?;
-            eprintln!("Sign-in link (works once, within 15 minutes):");
-            let links = crate::web::login_links(config, listen, &code);
-            println!("{}", links[0]);
-            if let Some(local) = links.get(1) {
-                eprintln!("On this computer: {local}");
-            }
             Ok(())
         }
         other => run_with(open(config).await?, other, config).await,
@@ -181,9 +140,7 @@ async fn run_with<S: Storage>(
                 users.len()
             );
         }
-        AdminCommand::Backup { .. } | AdminCommand::Web { .. } | AdminCommand::WebLink { .. } => {
-            unreachable!("handled in run")
-        }
+        AdminCommand::Backup { .. } => unreachable!("handled in run"),
     }
     Ok(())
 }

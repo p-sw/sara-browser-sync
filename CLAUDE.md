@@ -9,7 +9,7 @@ commit. SaraOS ships it as the package `sara-sync-server`
 
 ## Change what users see, change the docs
 
-A PR that adds a feature or changes behaviour, a command, a setting or the admin website updates
+A PR that adds a feature or changes behaviour, a command, a setting or the admin screen updates
 the docs in the same PR, and a saraos PR when the SaraOS docs cover it. Refactoring, build and CI
 PRs need no docs.
 
@@ -17,7 +17,7 @@ PRs need no docs.
   `README.ko.md`, `README.ja.md` and `README.zh.md` change together and keep the same sections in
   the same order. Write for the person running a server: by case, in steps, short.
 - **sara-os.com: the SaraOS docs.** `website/docs/<en|ko|ja|zh>/browser.html` in saraos explains
-  running a sync server on SaraOS (install, HTTPS, admin website). Open that saraos PR together
+  running a sync server on SaraOS (install, HTTPS, admin screen). Open that saraos PR together
   with this one, link the two PRs and merge it after this one is released to SaraOS. Follow the
   writing rules in saraos's `CLAUDE.md` (only behaviour that has shipped, names exactly as the
   program prints them, no "not yet" lines).
