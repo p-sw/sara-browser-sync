@@ -2,7 +2,7 @@
 # (EnvironmentFile); data: /var/lib/sara-sync-server (StateDirectory).
 [Unit]
 Description=Sara Sync server (Sara Browser sync)
-Documentation=https://github.com/p-sw/sara-browser-sync
+Documentation=https://github.com/sara-os-org/sara-browser-sync
 Wants=network-online.target
 After=network-online.target
 

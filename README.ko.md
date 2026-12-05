@@ -33,7 +33,7 @@ sudo pacman -S sara-sync-server
 systemd를 쓰는 리눅스(x86_64, aarch64)라면 어디서나 돼요.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/p-sw/sara-browser-sync/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/sara-os-org/sara-browser-sync/main/install.sh | sudo sh
 ```
 
 스크립트가 최신 릴리스를 받아 SHA-256을 확인한 뒤 이렇게 설치해요.
