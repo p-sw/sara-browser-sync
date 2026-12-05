@@ -1,0 +1,6 @@
+# Same as ui/rustfmt.toml: the stable subset of Chromium's src/.rustfmt.toml,
+# so formatting is identical inside the Chromium tree and in a standalone clone.
+edition = "2024"
+style_edition = "2021"
+newline_style = "Unix"
+use_small_heuristics = "Max"

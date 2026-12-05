@@ -1,0 +1,9 @@
+[
+  { "error": "bad_request", "message": "a tombstone has no payload", "field": "records[1].payload" },
+  { "error": "precondition_required", "message": "missing header", "header": "Sara-Upload-Id" },
+  { "error": "too_many_records", "message": "at most 100 records per request", "limit": 100 },
+  { "error": "record_too_large", "message": "payload too large", "field": "records[0].payload", "limit": 262144 },
+  { "error": "schema_too_old", "message": "collection schema is 2", "collection": "spaces", "required": 2 },
+  { "error": "devices_not_ready", "message": "devices still on schema 1", "devices": ["1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"] },
+  { "error": "quota_exceeded", "message": "quota exceeded", "quota_bytes": 1073741824, "used_bytes": 1073700000 }
+]

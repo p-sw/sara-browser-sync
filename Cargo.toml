@@ -1,0 +1,55 @@
+# Sara Sync server: the self-hostable, end-to-end-encrypted sync server of
+# Sara Browser. One Rust binary with an embedded SQLite database.
+#
+#   proto/   sara-sync-proto   wire + payload types (shared with the browser)
+#   server/  sara-sync-server  HTTP API, SQLite storage, admin CLI
+#
+#   cargo test --workspace --locked
+
+[workspace]
+resolver = "3"
+members = ["proto", "server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/p-sw/sara-browser-sync"
+publish = false
+
+[workspace.dependencies]
+# sara-sync-proto is also built inside Chromium by Sara Browser, which pins
+# these to Chromium's vendored versions; keep them identical.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.151", features = ["preserve_order"] }
+sara-sync-proto = { path = "proto" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+axum = "0.8"
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["limit", "trace", "timeout"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate"] }
+argon2 = "0.5"
+sha2 = "0.10"
+getrandom = "0.3"
+base64 = "0.22"
+clap = { version = "4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "json"] }
+thiserror = "2"
+# Built-in HTTPS: a certificate from Let's Encrypt (ACME TLS-ALPN-01) or
+# certificate files. ring, not aws-lc-rs, so the static musl build needs no
+# C toolchain beyond cc.
+rustls-acme = { version = "0.15", default-features = false, features = ["ring", "tls12", "webpki-roots", "axum"] }
+axum-server = { version = "0.8", features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "0.3", default-features = false }
+
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

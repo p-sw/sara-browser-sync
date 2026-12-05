@@ -1,0 +1,11 @@
+{
+  "records": [
+    { "id": "3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10", "seq": 701, "deleted": false, "ttl_secs": null, "payload": "<b64u envelope>" },
+    { "id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", "seq": 701, "deleted": true, "ttl_secs": null },
+    { "id": "8e7d6c5b-4a3f-4e2d-9c1b-0a9f8e7d6c5b", "seq": 702, "deleted": false, "ttl_secs": null, "payload": "<b64u envelope>" }
+  ],
+  "last_seq": 812,
+  "complete_through": 701,
+  "more": true,
+  "next": "<불투명 토큰>"
+}
