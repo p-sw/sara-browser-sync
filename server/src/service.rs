@@ -696,7 +696,7 @@ impl<B: Backend> SyncService<B> {
                     else {
                         continue;
                     };
-                    if !cur.expires_ms.is_some_and(|e| e <= now) {
+                    if cur.expires_ms.is_none_or(|e| e > now) {
                         continue;
                     }
                     tx.delete_record(user, &cur.collection, &cur.id).await.map_err(storage_err)?;
