@@ -27,7 +27,8 @@ SARA_SYNC_REGISTRATION=invite
 #SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 
 # Admin website (`sara-sync-admin web`, or the sara-sync-web service).
-# 127.0.0.1 = this computer only; from another computer use an SSH tunnel:
+# With HTTPS above it also opens at https://<your domain>/admin/ while it runs.
+# 127.0.0.1 = this computer only; without HTTPS use an SSH tunnel:
 #   ssh -L 8081:127.0.0.1:8081 <this server>
 #SARA_SYNC_ADMIN_LISTEN=127.0.0.1:8081
 

@@ -132,8 +132,10 @@ sudo sara-sync-admin web-link
 
 To turn it off: `sudo systemctl disable --now sara-sync-web`.
 
-**From another computer.** The website listens on `127.0.0.1:8081` (this computer only). Open an
-SSH tunnel, then open the link on your computer:
+**From another computer.** With [HTTPS](#use-it-from-other-devices-https) set up, the website also
+opens at `https://<your domain>/admin/` while it runs, on the same port and certificate; the
+commands print that link first. Without HTTPS it listens on `127.0.0.1:8081` (this computer only):
+open an SSH tunnel, then open the link on your computer.
 
 ```sh
 ssh -L 8081:127.0.0.1:8081 you@your-server

@@ -99,7 +99,11 @@ pub async fn run(command: AdminCommand, config: &ServerConfig) -> Result<(), Str
             s.migrate().await.map_err(|e| e.to_string())?;
             let code = crate::web::new_login_code(&s).await?;
             eprintln!("Sign-in link (works once, within 15 minutes):");
-            println!("{}", crate::web::login_url(listen, &code));
+            let links = crate::web::login_links(config, listen, &code);
+            println!("{}", links[0]);
+            if let Some(local) = links.get(1) {
+                eprintln!("On this computer: {local}");
+            }
             Ok(())
         }
         other => run_with(open(config).await?, other, config).await,

@@ -106,7 +106,7 @@ async fn the_page_is_built_in_with_a_strict_policy() {
     let s = site("page").await;
     let (status, headers, body) = s.call("GET", "/", None, None, false).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(String::from_utf8(body).unwrap().contains("/app.js"));
+    assert!(String::from_utf8(body).unwrap().contains("src=\"app.js\""));
     let csp = headers.get("content-security-policy").unwrap().to_str().unwrap();
     assert!(csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'"));
     for path in ["/app.js", "/style.css", "/icon.svg"] {
@@ -328,4 +328,66 @@ async fn post_login(addr: &str, code: &str) -> String {
     let mut buf = Vec::new();
     stream.read_to_end(&mut buf).await.unwrap();
     String::from_utf8_lossy(&buf).split_whitespace().nth(1).unwrap_or("").to_string()
+}
+
+/// The sync server forwards `/admin/` to the website while it runs: same
+/// page, cookie scoped to `/admin/` and `Secure` behind HTTPS; 404 when the
+/// website is off.
+#[tokio::test]
+async fn the_sync_server_forwards_admin_to_the_running_website() {
+    let s = site("proxy").await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let admin = listener.local_addr().unwrap();
+    let served = tokio::spawn(axum::serve(listener, s.app.clone()).into_future());
+    let proxy = web::proxy_router(admin, true);
+    let send = |method: &str, path: &str, body: Option<Value>, cookie: Option<&str>| {
+        let mut req = Request::builder().method(method).uri(path).header("x-sara-admin", "1");
+        if let Some(c) = cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        let req = match body {
+            Some(b) => {
+                req.header(header::CONTENT_TYPE, "application/json").body(Body::from(b.to_string()))
+            }
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        proxy.clone().oneshot(req)
+    };
+
+    let resp = send("GET", "/admin", None, None).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::PERMANENT_REDIRECT);
+    assert_eq!(resp.headers()[header::LOCATION], "/admin/");
+    let resp = send("GET", "/admin/", None, None).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let page = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    assert!(String::from_utf8_lossy(&page).contains("src=\"app.js\""));
+    assert_eq!(send("GET", "/admin/app.js", None, None).await.unwrap().status(), StatusCode::OK);
+
+    let code = web::new_login_code(&s.storage).await.unwrap();
+    let resp = send("POST", "/admin/api/login", Some(json!({ "code": code })), None).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let set = resp.headers()[header::SET_COOKIE].to_str().unwrap().to_string();
+    assert!(set.contains("Path=/admin/") && set.contains("; Secure"), "{set}");
+    let cookie = set.split(';').next().unwrap();
+    let resp = send("GET", "/admin/api/overview", None, Some(cookie)).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    served.abort();
+    let _ = served.await;
+    assert_eq!(send("GET", "/admin/", None, None).await.unwrap().status(), StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn links_go_through_https_when_the_server_has_it() {
+    let dir = data_dir("links");
+    let mut config = ServerConfig::dev(dir, "127.0.0.1:8080".parse().unwrap());
+    let listen = "127.0.0.1:8081".parse().unwrap();
+    config.public_url = "https://sync.example.com".to_string();
+    assert_eq!(
+        web::login_links(&config, listen, "c"),
+        ["https://sync.example.com/admin/#login=c", "http://127.0.0.1:8081/#login=c"]
+    );
+    config.public_url = "http://localhost:8080".to_string();
+    assert_eq!(web::login_links(&config, listen, "c"), ["http://127.0.0.1:8081/#login=c"]);
 }

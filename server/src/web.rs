@@ -16,6 +16,13 @@
 //! stopping the website signs everyone out. Every `/api/` request also needs
 //! the `X-Sara-Admin: 1` header, which a page from another site cannot send
 //! without a CORS preflight that this server never answers.
+//!
+//! The sync server forwards `<public URL>/admin/` to this website
+//! ([`proxy_router`]), so with HTTPS set up it opens on the server's own port
+//! and certificate while it runs, and answers 404 otherwise. The page uses
+//! relative addresses; the forwarded request carries `X-Forwarded-Prefix:
+//! /admin` and `X-Forwarded-Proto`, which scope the cookie to `/admin/`
+//! (`Secure` over HTTPS).
 
 use crate::auth::{AuthService, LogMailer};
 use crate::clock::{Clock, SystemClock};
@@ -29,8 +36,9 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
+use axum::response::Redirect;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -38,6 +46,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// The website's default address (`SARA_SYNC_ADMIN_LISTEN`).
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:8081";
@@ -46,6 +55,8 @@ pub const LOGIN_TTL_MS: i64 = 15 * 60 * 1000;
 /// A session lasts 12 hours (or until the website stops).
 pub const SESSION_TTL_MS: i64 = 12 * 60 * 60 * 1000;
 const COOKIE: &str = "sara_sync_admin";
+/// Where the sync server shows the website.
+pub const PREFIX: &str = "/admin";
 const API_HEADER: &str = "x-sara-admin";
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
@@ -116,6 +127,17 @@ pub fn login_url(listen: SocketAddr, code: &str) -> String {
     format!("{}#login={code}", site_url(listen))
 }
 
+/// The links to print for a code: through the sync server's HTTPS address
+/// when it has one, and on this computer.
+pub fn login_links(config: &ServerConfig, listen: SocketAddr, code: &str) -> Vec<String> {
+    let mut links = Vec::new();
+    if config.public_url.starts_with("https://") {
+        links.push(format!("{}{PREFIX}/#login={code}", config.public_url.trim_end_matches('/')));
+    }
+    links.push(login_url(listen, code));
+    links
+}
+
 /// Serves the website on `listen` until `stop` finishes. With `link`, prints
 /// a sign-in link once it listens (`admin web`); the service runs without.
 pub async fn serve(
@@ -139,12 +161,16 @@ pub async fn serve(
         }
     })?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
-    let app = router(storage.clone(), config);
+    let app = router(storage.clone(), config.clone());
     if link {
         let code = new_login_code(&storage).await?;
-        println!("Sara Sync admin website: {}", login_url(addr, &code));
+        let links = login_links(&config, addr, &code);
+        println!("Sara Sync admin website: {}", links[0]);
+        if let Some(local) = links.get(1) {
+            println!("On this computer: {local}");
+        }
         println!("The link works once, within 15 minutes. Press Ctrl+C to stop the website.");
-        if addr.ip().is_loopback() {
+        if addr.ip().is_loopback() && links.len() == 1 {
             println!(
                 "From another computer: ssh -L {port}:127.0.0.1:{port} <this server>, then open \
                  the link there.",
@@ -277,7 +303,11 @@ struct LoginBody {
     code: String,
 }
 
-async fn login(State(web): State<Arc<Web>>, Json(body): Json<LoginBody>) -> Response {
+async fn login(
+    State(web): State<Arc<Web>>,
+    headers: HeaderMap,
+    Json(body): Json<LoginBody>,
+) -> Response {
     let now = web.now();
     match take_login_code(&web.storage, &body.code, now).await {
         Ok(true) => {}
@@ -295,11 +325,17 @@ async fn login(State(web): State<Arc<Web>>, Json(body): Json<LoginBody>) -> Resp
         .lock()
         .expect("sessions")
         .insert(sha256_hex(token.as_bytes()), now + SESSION_TTL_MS);
-    let cookie = format!(
-        "{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
-        SESSION_TTL_MS / 1000
-    );
+    let cookie =
+        format!("{COOKIE}={token}; {}; Max-Age={}", cookie_scope(&headers), SESSION_TTL_MS / 1000);
     ([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response()
+}
+
+/// `Path=/` here, `Path=/admin/; Secure` behind the sync server's HTTPS.
+fn cookie_scope(headers: &HeaderMap) -> String {
+    let get = |k: &str| headers.get(k).and_then(|v| v.to_str().ok());
+    let path = if get("x-forwarded-prefix") == Some(PREFIX) { "/admin/" } else { "/" };
+    let secure = if get("x-forwarded-proto") == Some("https") { "; Secure" } else { "" };
+    format!("Path={path}; HttpOnly; SameSite=Strict{secure}")
 }
 
 async fn session(State(web): State<Arc<Web>>, headers: HeaderMap) -> Response {
@@ -310,7 +346,7 @@ async fn logout(State(web): State<Arc<Web>>, headers: HeaderMap) -> Response {
     if let Some(token) = session_token(&headers) {
         web.sessions.lock().expect("sessions").remove(&sha256_hex(token.as_bytes()));
     }
-    let cookie = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+    let cookie = format!("{COOKIE}=; {}; Max-Age=0", cookie_scope(&headers));
     ([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response()
 }
 
@@ -572,4 +608,92 @@ pub fn clean_backups(config: &ServerConfig) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
+}
+
+// --- through the sync server ------------------------------------------------
+
+/// Routes for the sync server: `/admin/…` goes to the admin website on
+/// `admin` while it runs (404 otherwise). `https` = the sync server's public
+/// URL is HTTPS, which makes the session cookie `Secure`.
+pub fn proxy_router(admin: SocketAddr, https: bool) -> Router {
+    let target = match admin.ip() {
+        IpAddr::V4(ip) if ip.is_unspecified() => {
+            SocketAddr::new(Ipv4Addr::LOCALHOST.into(), admin.port())
+        }
+        IpAddr::V6(ip) if ip.is_unspecified() => {
+            SocketAddr::new(Ipv6Addr::LOCALHOST.into(), admin.port())
+        }
+        _ => admin,
+    };
+    let forward = move |req: Request| proxy(target, https, req);
+    Router::new()
+        .route(PREFIX, any(|| async { Redirect::permanent("/admin/") }))
+        .route("/admin/", any(forward))
+        .route("/admin/{*rest}", any(forward))
+}
+
+/// Requests to the website are small JSON bodies.
+const PROXY_MAX_BODY: usize = 64 * 1024;
+
+async fn proxy(target: SocketAddr, https: bool, req: Request) -> Response {
+    let not_running = || (StatusCode::NOT_FOUND, "not found").into_response();
+    let (parts, body) = req.into_parts();
+    let path = parts.uri.path_and_query().map_or(PREFIX, |p| p.as_str());
+    let Some(rest) = path.strip_prefix(PREFIX).filter(|r| r.starts_with('/')) else {
+        return not_running();
+    };
+    let Ok(uri) = rest.parse::<axum::http::Uri>() else { return not_running() };
+    let Ok(body) = axum::body::to_bytes(body, PROXY_MAX_BODY).await else {
+        return (StatusCode::PAYLOAD_TOO_LARGE, "request too large").into_response();
+    };
+    let stream =
+        match tokio::time::timeout(Duration::from_secs(2), tokio::net::TcpStream::connect(target))
+            .await
+        {
+            Ok(Ok(s)) => s,
+            _ => return not_running(),
+        };
+    let io = hyper_util::rt::TokioIo::new(stream);
+    let (mut sender, conn) = match hyper::client::conn::http1::handshake::<_, Body>(io).await {
+        Ok(pair) => pair,
+        Err(e) => return proxy_error(e),
+    };
+    tokio::spawn(conn);
+    let mut out = axum::http::Request::builder().method(parts.method).uri(uri);
+    for (name, value) in &parts.headers {
+        let hop = matches!(
+            name.as_str(),
+            "host"
+                | "connection"
+                | "keep-alive"
+                | "proxy-connection"
+                | "te"
+                | "trailer"
+                | "transfer-encoding"
+                | "upgrade"
+                | "x-forwarded-prefix"
+                | "x-forwarded-proto"
+        );
+        if !hop {
+            out = out.header(name, value);
+        }
+    }
+    let out = out
+        .header(header::HOST, target.to_string())
+        .header("x-forwarded-prefix", PREFIX)
+        .header("x-forwarded-proto", if https { "https" } else { "http" })
+        .body(Body::from(body));
+    let out = match out {
+        Ok(r) => r,
+        Err(e) => return proxy_error(e),
+    };
+    match sender.send_request(out).await {
+        Ok(resp) => resp.map(Body::new),
+        Err(e) => proxy_error(e),
+    }
+}
+
+fn proxy_error(e: impl std::fmt::Display) -> Response {
+    tracing::warn!(error = %e, "admin website proxy");
+    (StatusCode::BAD_GATEWAY, "admin website unavailable").into_response()
 }

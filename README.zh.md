@@ -127,7 +127,7 @@ sudo sara-sync-admin web-link
 
 关闭：`sudo systemctl disable --now sara-sync-web`。
 
-**从其他电脑访问。** 网站监听 `127.0.0.1:8081`（仅限本机）。先打开 SSH 隧道，再在自己的电脑上打开链接：
+**从其他电脑访问。** 如果已设置 [HTTPS](#在其他设备上使用-https)，网站运行期间也可以通过 `https://<你的域名>/admin/` 打开（同一端口和证书），命令会先显示这个链接。没有 HTTPS 时，网站只监听 `127.0.0.1:8081`（仅限本机）：先打开 SSH 隧道，再在自己的电脑上打开链接。
 
 ```sh
 ssh -L 8081:127.0.0.1:8081 you@your-server

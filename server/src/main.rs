@@ -101,6 +101,9 @@ struct ServeArgs {
     /// Seconds between maintenance runs (TTL expiry, tombstone purge, cleanup).
     #[arg(long, env = "SARA_SYNC_MAINTENANCE_SECS", default_value_t = 600)]
     maintenance_secs: u64,
+    /// The admin website the API forwards `/admin/` to while it runs.
+    #[arg(long, env = "SARA_SYNC_ADMIN_LISTEN", default_value = sara_sync_server::web::DEFAULT_LISTEN)]
+    admin_listen: SocketAddr,
     /// Development mode: open registration, no email verification.
     #[arg(long)]
     dev: bool,
@@ -193,6 +196,7 @@ async fn run<S: Storage>(
     config: ServerConfig,
     tls: tls::Tls,
     https_listen: SocketAddr,
+    admin_listen: SocketAddr,
 ) -> Result<(), String> {
     storage.migrate().await.map_err(|e| format!("migrate: {e}"))?;
     let listener = tokio::net::TcpListener::bind(config.listen)
@@ -205,7 +209,8 @@ async fn run<S: Storage>(
         Shared::<Production<S>>::new(storage, SystemClock, Argon2Hasher, LogMailer, config);
     let state = AppState::new(shared);
     let maintenance = spawn_maintenance(state.sync.clone(), every);
-    let app = router(state);
+    let https = public_url.starts_with("https://");
+    let app = router(state).merge(sara_sync_server::web::proxy_router(admin_listen, https));
     let handle = axum_server::Handle::<SocketAddr>::new();
     let https = if tls.is_on() {
         tracing::info!(%https_listen, ?tls, "https");
@@ -239,7 +244,7 @@ async fn run<S: Storage>(
 async fn serve(args: ServeArgs) -> Result<(), String> {
     let config = config_from(&args)?;
     let tls = tls_from(&args)?;
-    run(admin::open(&config).await?, config, tls, args.https_listen).await
+    run(admin::open(&config).await?, config, tls, args.https_listen, args.admin_listen).await
 }
 
 async fn migrate(args: ServeArgs) -> Result<(), String> {

@@ -1,5 +1,6 @@
 // Sara Sync admin website. Plain DOM, no build step; text goes in through
 // textContent only. Every API call carries X-Sara-Admin: 1 (see web.rs).
+// Addresses are relative: the page also lives at https://<domain>/admin/.
 "use strict";
 
 const STRINGS = {
@@ -387,7 +388,7 @@ class ApiError extends Error {
 async function api(path, { method = "GET", body, raw = false } = {}) {
   const headers = { "X-Sara-Admin": "1" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const resp = await fetch(`/api/${path}`, {
+  const resp = await fetch(`api/${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
