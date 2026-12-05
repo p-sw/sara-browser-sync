@@ -1,0 +1,30 @@
+# Sara Sync server settings (environment variables, one per line).
+# After a change: sudo systemctl restart sara-sync-server
+# Every setting: sara-sync-server serve --help
+
+# Plain HTTP address. 127.0.0.1 = this computer only (Sara Browser accepts
+# http:// for localhost); a reverse proxy can forward to it.
+SARA_SYNC_LISTEN=127.0.0.1:8080
+
+# Who may create an account: invite (codes from `sara-sync-admin invite`),
+# open, or closed.
+SARA_SYNC_REGISTRATION=invite
+
+# Other devices need HTTPS. Either give your domain (DNS pointing to this
+# machine, port 443 reachable from the internet) for an automatic
+# Let's Encrypt certificate:
+#SARA_SYNC_DOMAIN=sync.example.com
+#SARA_SYNC_ACME_EMAIL=you@example.com
+# ...or your own certificate files (readable by the sara-sync user):
+#SARA_SYNC_TLS_CERT=/etc/sara-sync-server/fullchain.pem
+#SARA_SYNC_TLS_KEY=/etc/sara-sync-server/privkey.pem
+#SARA_SYNC_PUBLIC_URL=https://sync.example.com
+#SARA_SYNC_HTTPS_LISTEN=0.0.0.0:443
+
+# Behind your own reverse proxy instead: the address clients use, and the
+# proxy's IP so rate limits see the real client.
+#SARA_SYNC_PUBLIC_URL=https://sync.example.com
+#SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
+
+# Log level (error, warn, info, debug).
+#SARA_SYNC_LOG=info

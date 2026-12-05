@@ -1,0 +1,33 @@
+[
+  { "v": 1, "kind": "global", "storage_version": 1 },
+  { "v": 1, "kind": "space", "name": "작업", "theme": { "hue": 220 }, "order": "V~6f1e", "archived": false },
+  { "v": 1, "kind": "entry", "entry_kind": "pinned", "space": "0b7d6c5e-1f2a-4b3c-9d4e-5f6a7b8c9d0e", "url": "https://example.com/mail", "title": "Mail", "order": "V" },
+  { "v": 1, "kind": "entry", "entry_kind": "favorite", "space": null, "url": "https://example.com/", "title": "Example", "order": "k" },
+  { "v": 1, "kind": "spaces_meta", "default_space": "0b7d6c5e-1f2a-4b3c-9d4e-5f6a7b8c9d0e" },
+  { "v": 1, "kind": "pref", "name": "browser.show_home_button", "value": true, "merge": "none" },
+  { "v": 1, "kind": "folder", "parent": "bar", "order": "V", "title": "Rust", "added_us": 1794441600000000 },
+  { "v": 1, "kind": "url", "parent": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", "order": "V", "title": "러스트 문서", "url": "https://example.com/docs/", "added_us": 1794441600000000 },
+  {
+    "v": 1, "kind": "extension", "ext_id": "abcdefghijklmnopabcdefghijklmnop", "update_url": "https://extensions.example.com/update",
+    "version": "1.2.3", "name": "Example", "enabled": true, "disable_reasons": [], "incognito": false, "remote_install": false
+  },
+  {
+    "v": 1, "kind": "login", "signon_realm": "https://example.com/", "url": "https://example.com/login", "action_url": "https://example.com/session",
+    "username_element": "user", "username_value": "shinwoo", "password_element": "pass", "password_value": "hunter2",
+    "blocklisted": false, "display_name": "", "date_created_us": 1794441600000000, "date_password_modified_us": 1794441600000000
+  },
+  {
+    "v": 1, "kind": "conflict", "login": "kq0xN3Yd5e1r9ZpLw2Ab_Q", "at_seq": 812,
+    "superseded": {
+      "v": 1, "kind": "login", "signon_realm": "https://example.com/", "url": "https://example.com/login", "action_url": "https://example.com/session",
+      "username_element": "user", "username_value": "shinwoo", "password_element": "pass", "password_value": "old-password",
+      "blocklisted": false, "display_name": "", "date_created_us": 1794441600000000, "date_password_modified_us": 1794355200000000
+    }
+  },
+  { "v": 1, "kind": "page", "url": "https://example.com/docs/", "title": "Docs", "visits": [[1794441600000000, 1], [1794355200000000, 0]] },
+  { "v": 1, "kind": "range", "start_us": 1794355200000000, "end_us": 1794441600000000, "urls": null },
+  {
+    "v": 1, "kind": "device_tabs",
+    "windows": [{ "tabs": [{ "url": "https://example.com/", "title": "Example", "space": "0b7d6c5e-1f2a-4b3c-9d4e-5f6a7b8c9d0e", "last_active_us": 1794441600000000 }] }]
+  }
+]

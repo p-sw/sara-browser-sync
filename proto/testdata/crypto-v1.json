@@ -1,0 +1,357 @@
+{
+  "name": "sara-sync crypto vectors v1",
+  "spec": "docs/sync/PROTOCOL.md §7",
+  "generator": "cd sync && cargo run -p sara-sync-testcrypto --bin sara-sync-vectors -- proto/testdata/crypto-v1.json",
+  "notes": [
+    "*_hex = lower-case hex of raw bytes; b64u = base64url without padding (RFC 4648 §5); envelope = b64u(0x01 ‖ nonce[24] ‖ ciphertext ‖ tag[16]).",
+    "Fixed test inputs: salt, nonce, rk and rck values are SHA-256(\"sara-sync/vectors/<label>\") truncated. Real clients draw them at random.",
+    "MK = scrypt(password_nfc UTF-8, salt, n, r, p, 32); every other key = HKDF-SHA256(ikm, empty salt, info = label, 32).",
+    "The 'fast' and 'korean-nfc' profiles (n = 1024) are for the simulator and tests only: KdfParams::is_acceptable() rejects them ('acceptable': false).",
+    "korean-nfc: password_input is the NFD form (conjoining jamo); clients normalise to NFC before scrypt, so only password_nfc_hex is hashed.",
+    "Negative cases: open(key_hex, envelope, aad) must fail with the named error and never return plaintext."
+  ],
+  "labels": {
+    "auth": "sara-sync/v1/auth",
+    "wrap": "sara-sync/v1/wrap",
+    "id": "sara-sync/v1/id",
+    "device_name": "sara-sync/v1/device-name",
+    "collection": "sara-sync/v1/coll/<collection>",
+    "recovery_wrap": "sara-sync/v1/recovery/wrap",
+    "recovery_verify": "sara-sync/v1/recovery/verify",
+    "root_key_aad": "sara-sync/1/root-key",
+    "recovery_root_key_aad": "sara-sync/1/recovery-root-key",
+    "record_aad": "sara-sync/1/<collection>/<id>",
+    "device_name_aad": "sara-sync/1/device/<device_id>"
+  },
+  "kdf": [
+    {
+      "name": "production",
+      "password_input": "correct horse battery staple",
+      "password_input_hex": "636f727265637420686f727365206261747465727920737461706c65",
+      "password_nfc": "correct horse battery staple",
+      "password_nfc_hex": "636f727265637420686f727365206261747465727920737461706c65",
+      "kdf": {
+        "alg": "scrypt",
+        "n": 131072,
+        "r": 8,
+        "p": 1,
+        "salt": "RTfUEhkSG0WJ6Sy_RY7hDg"
+      },
+      "acceptable": true,
+      "mk_hex": "7dce58aedc6b9289ecc0e0e549c7191fd89c4a7c35e829aed6efd9d6d2e11767",
+      "auth_key_hex": "351ece353c50f817c129530cdbdb516fd474470a03d1b9482a8ae06dc5aa931f",
+      "auth_key_b64u": "NR7ONTxQ-BfBKVMM29tRb9R0RwoD0blIKorgbcWqkx8",
+      "wrap_key_hex": "915a6741b90e6f91483b24908220ecda40e928165372ed050f377d6c37ab5208"
+    },
+    {
+      "name": "fast",
+      "password_input": "correct horse battery staple",
+      "password_input_hex": "636f727265637420686f727365206261747465727920737461706c65",
+      "password_nfc": "correct horse battery staple",
+      "password_nfc_hex": "636f727265637420686f727365206261747465727920737461706c65",
+      "kdf": {
+        "alg": "scrypt",
+        "n": 1024,
+        "r": 8,
+        "p": 1,
+        "salt": "whmQDMTVqyLit_RlSmeYzw"
+      },
+      "acceptable": false,
+      "mk_hex": "d235322b6ff1ed09bf83e89eca71c67441e6e4f8fc5dd7b2c957973cfe0218b6",
+      "auth_key_hex": "37d59000bcd4768521721abc9a85aa07d70366293f2df72ee1db4de5b5260731",
+      "auth_key_b64u": "N9WQALzUdoUhchq8moWqB9cDZik_Lfcu4dtN5bUmBzE",
+      "wrap_key_hex": "05e04c4c127d4f9ad34e54f17aab72508ec30b67063ba1ce26e92ee2819325e9"
+    },
+    {
+      "name": "korean-nfc",
+      "password_input": "주인님의 비밀번호 2026!",
+      "password_input_hex": "e1848ce185aee1848be185b5e186abe18482e185b5e186b7e1848be185b420e18487e185b5e18486e185b5e186afe18487e185a5e186abe18492e185a9203230323621",
+      "password_nfc": "주인님의 비밀번호 2026!",
+      "password_nfc_hex": "eca3bcec9db8eb8b98ec9d9820ebb984ebb080ebb288ed98b8203230323621",
+      "kdf": {
+        "alg": "scrypt",
+        "n": 1024,
+        "r": 8,
+        "p": 1,
+        "salt": "xyXxXp-_ZtTIVXsa_hUP7g"
+      },
+      "acceptable": false,
+      "mk_hex": "1b45203be89153caf85f791b01d7b4ae0fc96c375eba8264514d8bd22376903a",
+      "auth_key_hex": "aff80ba87c9eef1e1c06790e7ddb5538502e7a7c661860fc225558645b213541",
+      "auth_key_b64u": "r_gLqHye7x4cBnkOfdtVOFAuenxmGGD8IlVYZFshNUE",
+      "wrap_key_hex": "95b1f855cb24ba2d5847529012522ef9834e9d283a51ec6cd4bd82fe5e7f94d6"
+    }
+  ],
+  "root": {
+    "rk_hex": "539955a27abcc9a6778fc83560a333ff5e3c686bf688e2e70af60dc9380ffcdb",
+    "id_key_hex": "1fdf26df65c41c19c4107c7d1b1923688c91083c7951a6aeb9313a41b49e6f0c",
+    "device_name_key_hex": "00b73ea04542660ed0015520501b178b87569a054ac0077c711894959fbe2fe1",
+    "collection_keys_hex": {
+      "meta": "847099567f3225e5872549bcd8c9f545af7235466b8929bd51b59bff1bb90919",
+      "spaces": "8b1dc49361c943f82e6129ae6bca55364d6734f55ccaaf58608150694648186a",
+      "prefs": "0c13a99f8de0e7c546f82aadd5b20aaf0a3b8b6181159d43e09c1d7a7eef09af",
+      "bookmarks": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "extensions": "52f6155e75ab50b9bca8f40100ba40f8dbf1041c0ad2a551c504a40b9108b34d",
+      "passwords": "28bd99a447a2ce244209853e49355cb1aee6ce5db401fbe1e5d93a161b6add25",
+      "history": "beaa9e9991a74887c6e1e04ee6f52092b7d6c3ea3a21d83c771ce4a27725a6d4",
+      "history_deletes": "13cb4cbcb837f3139b2c55fc95bf12a4b8a5d6d9ddccec1fc0591dab6805987e",
+      "tabs": "f52c303e88119801660e613e12004e9614cd075dae2bee71bf8c6e7f8d2fd7d4"
+    }
+  },
+  "wrapped_root_key": {
+    "wrap_key_from": "production",
+    "aad": "sara-sync/1/root-key",
+    "nonce_hex": "c4e0f6bc39d93eb59535bd6e89662ffe63c06f5628e8c68d",
+    "envelope": "AcTg9rw52T61lTW9bolmL_5jwG9WKOjGjdkQm59V4o02SDyR6vHE7i317CyaoKOhrfwoW_MjopYRdSIujpDpEGmlX5knja3PEA"
+  },
+  "recovery": {
+    "rck_hex": "3a65ecb63e8f992f00502c88d969f1b959ae7eb61693d25e04d20299637d5fb9",
+    "wrap_key_hex": "77a9b4213edc94cd6e5c566f9069c48c4f5d24874caf15b5468eb4cbee0cf57c",
+    "verifier_hex": "e56402a8db73e106ffaeccd474de62099400365de11a98ab97542a47a1af4e1b",
+    "verifier_b64u": "5WQCqNtz4Qb_rszUdN5iCZQANl3hGpirl1QqR6GvThs",
+    "verifier_sha256_hex": "ce95d9e776011459a9edb6169c503cb024fa45db5a5d14ae8c05ccb251bd82cc",
+    "aad": "sara-sync/1/recovery-root-key",
+    "nonce_hex": "21f38c86a3e6a6d1f5088d59fe5fa5fdea2ffd7d09e6aff9",
+    "wrapped_root_key": "ASHzjIaj5qbR9QiNWf5fpf3qL_19Ceav-cGAI898vEKrF3zfv34tf_MKFnLB0BSJLbuh_-9I2fyQLSTEsS4izt3JK1-CstsJmA"
+  },
+  "record_ids": [
+    {
+      "collection": "prefs",
+      "natural_key": "pref name",
+      "natural_key_hex": "62726f777365722e73686f775f686f6d655f627574746f6e",
+      "hmac_input_hex": "70726566730062726f777365722e73686f775f686f6d655f627574746f6e",
+      "id": "JR6VJ6fY0obvuTsJv9qOYA"
+    },
+    {
+      "collection": "extensions",
+      "natural_key": "extension id",
+      "natural_key_hex": "6162636465666768696a6b6c6d6e6f706162636465666768696a6b6c6d6e6f70",
+      "hmac_input_hex": "657874656e73696f6e73006162636465666768696a6b6c6d6e6f706162636465666768696a6b6c6d6e6f70",
+      "id": "OEhZ_Y-SS-00OK_AxZoprQ"
+    },
+    {
+      "collection": "passwords",
+      "natural_key": "login: signon_realm, url, username_element, username_value, password_element joined by 0x00",
+      "natural_key_hex": "68747470733a2f2f6578616d706c652e636f6d2f0068747470733a2f2f6578616d706c652e636f6d2f6c6f67696e0075736572007368696e776f6f0070617373",
+      "hmac_input_hex": "70617373776f7264730068747470733a2f2f6578616d706c652e636f6d2f0068747470733a2f2f6578616d706c652e636f6d2f6c6f67696e0075736572007368696e776f6f0070617373",
+      "id": "wipOcB5Qk1QtiritHVKhZw"
+    },
+    {
+      "collection": "passwords",
+      "natural_key": "conflict vault entry: login natural key, 0x00, \"conflict\", 0x00, at_seq in decimal",
+      "natural_key_hex": "68747470733a2f2f6578616d706c652e636f6d2f0068747470733a2f2f6578616d706c652e636f6d2f6c6f67696e0075736572007368696e776f6f007061737300636f6e666c69637400383132",
+      "hmac_input_hex": "70617373776f7264730068747470733a2f2f6578616d706c652e636f6d2f0068747470733a2f2f6578616d706c652e636f6d2f6c6f67696e0075736572007368696e776f6f007061737300636f6e666c69637400383132",
+      "id": "nHeR8jYOTRgK9ztZS9iFCg"
+    },
+    {
+      "collection": "history",
+      "natural_key": "URL (GURL spec)",
+      "natural_key_hex": "68747470733a2f2f6578616d706c652e636f6d2f646f63732f2545442539352539432545412542382538303f713d31",
+      "hmac_input_hex": "686973746f72790068747470733a2f2f6578616d706c652e636f6d2f646f63732f2545442539352539432545412542382538303f713d31",
+      "id": "77hVTZvMq-nFdUHgDmpuFw"
+    }
+  ],
+  "records": [
+    {
+      "collection": "meta",
+      "id": "global",
+      "aad": "sara-sync/1/meta/global",
+      "nonce_hex": "5d058666157e935012baec8d675dfe649379c9b2d3df0b9e",
+      "plaintext": "{\"v\":1,\"kind\":\"global\",\"storage_version\":1}",
+      "envelope": "AV0FhmYVfpNQErrsjWdd_mSTecmy098LnoS5GEX88Y3wHY-1TLparsZsFlxhEq4JagXNzHN4M8ZnKzq8VoQsuSU2aZ1sB45ol-dNWm1b1naz_DLK"
+    },
+    {
+      "collection": "spaces",
+      "id": "0b7d6c5e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+      "aad": "sara-sync/1/spaces/0b7d6c5e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+      "nonce_hex": "265cf11617bfb2734ad67cc7a82b0314f43b9ef4bb54f9f9",
+      "plaintext": "{\"v\":1,\"kind\":\"space\",\"name\":\"작업\",\"theme\":{\"hue\":220},\"order\":\"V~6f1e\",\"archived\":false}",
+      "envelope": "ASZc8RYXv7JzStZ8x6grAxT0O570u1T5-QE4zi9DgZs7XM4qbg-dAdx7mtO9n6vHohDTQbLhTs9JCiCYngARLU5Vgwd4sm1bmweW5tIthHs5dDihB6HyMCj-sQRaWcDVeAVvSB8huBF_kGWP5iwCUswLMDKyKiDzm2RLS1hySAth_4yrlA"
+    },
+    {
+      "collection": "prefs",
+      "id": "JR6VJ6fY0obvuTsJv9qOYA",
+      "aad": "sara-sync/1/prefs/JR6VJ6fY0obvuTsJv9qOYA",
+      "nonce_hex": "bd8fdfc3553c9659009a1bb8081bfd5d6fe9cf3815d28e79",
+      "plaintext": "{\"v\":1,\"kind\":\"pref\",\"name\":\"browser.show_home_button\",\"value\":true,\"merge\":\"none\"}",
+      "envelope": "Ab2P38NVPJZZAJobuAgb_V1v6c84FdKOeQZMA-xseUgUmetWDyarxWnyhFoBC8DXLogJR75ck1VPe9SrWpkijtAfndY973K94fP7IdlXgUk4EIn3_-N-xZZWjq21Q2rYlV2ZtvYfJDLw37RPNISEwOvJi3FTbILMSqnr7g"
+    },
+    {
+      "collection": "bookmarks",
+      "id": "3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "nonce_hex": "25844e7abf896ac02effebe06270056f2be8b5b7549793d4",
+      "plaintext": "{\"v\":1,\"kind\":\"url\",\"parent\":\"bar\",\"order\":\"V\",\"title\":\"러스트 문서\",\"url\":\"https://example.com/docs/\",\"added_us\":13380000000000000}",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ"
+    },
+    {
+      "collection": "extensions",
+      "id": "OEhZ_Y-SS-00OK_AxZoprQ",
+      "aad": "sara-sync/1/extensions/OEhZ_Y-SS-00OK_AxZoprQ",
+      "nonce_hex": "f4acc3cd539c2596de50ce4bd00a8464b59ce78cbc1bb695",
+      "plaintext": "{\"v\":1,\"kind\":\"extension\",\"ext_id\":\"abcdefghijklmnopabcdefghijklmnop\",\"update_url\":\"https://extensions.example.com/update\",\"version\":\"1.2.3\",\"name\":\"Example\",\"enabled\":true,\"disable_reasons\":[],\"incognito\":false,\"remote_install\":false}",
+      "envelope": "AfSsw81TnCWW3lDOS9AKhGS1nOeMvBu2lWRMse9BREh6Lg2-a8T32V-v5EfvKnvAmw-ysYXuyZ1tmkCAoOjoZG4wcfzliJ8mKZKpTzid1w9QPwvE_6V0QGXnRC50-1iUkNZkWXHt3yeTA-7s-PsLPYv7fli1qOcodxig11Ozxdo46iOdJ4wysAIuDgMJXfrLNmwILz86rb_7ge62aB_kTS4uXd9UI2W0CIH5B8R6fV9SXWhv4GaLdGTHbWuc8DJFaoJMUBex2_duulTArjfu8-BGeGX0shEVa1WlsYA96cg_rnDkAuWXxHADOFG_2HRU20WhxcnskMrL_DrBLTABwhG2cn1I61Q77uXTKdHzrdyiut5j"
+    },
+    {
+      "collection": "passwords",
+      "id": "wipOcB5Qk1QtiritHVKhZw",
+      "aad": "sara-sync/1/passwords/wipOcB5Qk1QtiritHVKhZw",
+      "nonce_hex": "5c4a21369f6bf3c7c63d43657a73a01d4c73c4b80975422c",
+      "plaintext": "{\"v\":1,\"kind\":\"login\",\"signon_realm\":\"https://example.com/\",\"url\":\"https://example.com/login\",\"action_url\":\"https://example.com/session\",\"username_element\":\"user\",\"username_value\":\"shinwoo\",\"password_element\":\"pass\",\"password_value\":\"비밀 hunter2\",\"blocklisted\":false,\"display_name\":\"\",\"date_created_us\":13380000000000000,\"date_password_modified_us\":13380000000000000}",
+      "envelope": "AVxKITafa_PHxj1DZXpzoB1Mc8S4CXVCLEHg2sk6kWyy_yX0mfMGNBlQRnQfGkLoxB3g123bCuWbRoSjLmpORvXexTXVwTdUY0RpCUbtjW9GiAEDiuFRy83s3AeCMrtPy410fZN_ehoXtzqRMgUOcDVkqLpg7HzdYH4aiVz4NaDLbm6LSBV9Cn0-KcN52O2D06CR8wDQDOuh3dnpPJPHXlDJJV5QS023d3ySJflRyBdHuzfQ5a2omgdCqtvG4Nq3CA-EWNs1stF36bj6luHHSuaaQ1dbRppOQyvflBbD8Y772uoitgVXy_Ckjqxw_72QTycaGo_CScoSeO6-L7IxtuuMFAOzdFXo314vpsw48FYjYCsjMk7Z1xC9WODB97kumVSZw8KEtMHOPCFiCvkxGUtopK17gXzhv7Sft_THvBCH1ZQdwMoN-sVYrcZSShrkRNmGgOj0ZvldRhHzto21UgUS1OgkE-8jRsXspDzWrzqGkcYPdCoGh0tkxyPw8TYopG4Eyj4oC17qzK7ch1LjzuTOMN9PXZIZTt4U"
+    },
+    {
+      "collection": "history",
+      "id": "77hVTZvMq-nFdUHgDmpuFw",
+      "aad": "sara-sync/1/history/77hVTZvMq-nFdUHgDmpuFw",
+      "nonce_hex": "93b8a7ab4f2d4a6ae44833c9f0e200d30ced0f873735cec0",
+      "plaintext": "{\"v\":1,\"kind\":\"page\",\"url\":\"https://example.com/docs/%ED%95%9C%EA%B8%80?q=1\",\"title\":\"한글\",\"visits\":[[13380000000000000,1]]}",
+      "envelope": "AZO4p6tPLUpq5EgzyfDiANMM7Q-HNzXOwNRJWylr8DA9NX2BHPGx-M1ItVCpQvN-fH_ldHk_LnSNjnhXCTw5jRphRh6xiM_TkW00F6I_nNzgyrCR5fQw1Xw-w0939qS7bX47A78tOhyj-7bPJZTnbqyL0DGg_j__9zeZyJwJ32rWTAwPVJwcCCfP8B924ktt2NnrcXr_j5U1QAi86VjRV-3Z0NQPoHKF"
+    },
+    {
+      "collection": "history_deletes",
+      "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "aad": "sara-sync/1/history_deletes/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "nonce_hex": "3f74881af880bee68c98a03f23c51b87b1f8810e1c8597a9",
+      "plaintext": "{\"v\":1,\"kind\":\"range\",\"start_us\":13379000000000000,\"end_us\":13380000000000000,\"urls\":null}",
+      "envelope": "AT90iBr4gL7mjJigPyPFG4ex-IEOHIWXqZaFHHv5zb2gO7hT1kKKHaN31nP6nPUuRik8ev6TRu-ITOOEK4kxLZu4n3nqHjMEHFR6qOj6IwqoLHHhG6_cxl5sNokN1CUOAigeVS_s2T1LRBtKc5BvZL1gBpV4U7tuMZe0btkFVMtBZGQ"
+    },
+    {
+      "collection": "tabs",
+      "id": "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b",
+      "aad": "sara-sync/1/tabs/6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b",
+      "nonce_hex": "738f4fb04aeefa5b46ef75239fe55824a0fd60081115b2a2",
+      "plaintext": "{\"v\":1,\"kind\":\"device_tabs\",\"windows\":[{\"tabs\":[{\"url\":\"https://example.com/\",\"title\":\"Example\",\"space\":null,\"last_active_us\":13380000000000000}]}]}",
+      "envelope": "AXOPT7BK7vpbRu91I5_lWCSg_WAIERWyoq8jxvGaDYhZbCej0UHiRLknN2D1312E8LcUCeyZx6Bvoe3p8HmT8OIB9t_Ux9gsqpjSgFdykzzgFYNsw-VoXP6TdITtpGKwhgwCivci3JvCbw9D66Rp4xUYXYdLt7hFcwTAEIih7i3eFKMRuzgIZonDw0cD1r8CLp0Hz7jdyHApMxp2FMQ-wa3VI_wz48kO2m3zMPDYAqZm0bmX-_o0rOyg9wOw"
+    },
+    {
+      "collection": "bookmarks",
+      "id": "empty",
+      "aad": "sara-sync/1/bookmarks/empty",
+      "nonce_hex": "88ffe52943528a204e7d948c2b646d1baf3384650c7aa378",
+      "plaintext": "",
+      "envelope": "AYj_5SlDUoogTn2UjCtkbRuvM4RlDHqjeCNiEbh0cgwuMsKQJXvsm28"
+    }
+  ],
+  "device_name": {
+    "device_id": "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b",
+    "name": "주인님의 노트북",
+    "aad": "sara-sync/1/device/6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b",
+    "nonce_hex": "d08dd88bf91942ec3aa981b7e8c3fd2ed9694ca825002073",
+    "name_enc": "AdCN2Iv5GULsOqmBt-jD_S7ZaUyoJQAgcxbLveGXV400mCqMPfcfUk9TI0_ZX-6Y6R8rDME5kYkksCnIMD6d"
+  },
+  "negative": [
+    {
+      "case": "record moved to another id",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/bar",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "record moved to another collection (same key)",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/spaces/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "record opened with another collection's key",
+      "key_hex": "8b1dc49361c943f82e6129ae6bca55364d6734f55ccaaf58608150694648186a",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "record opened with the id key",
+      "key_hex": "1fdf26df65c41c19c4107c7d1b1923688c91083c7951a6aeb9313a41b49e6f0c",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "wrapped root key opened with the recovery AAD",
+      "key_hex": "915a6741b90e6f91483b24908220ecda40e928165372ed050f377d6c37ab5208",
+      "aad": "sara-sync/1/recovery-root-key",
+      "envelope": "AcTg9rw52T61lTW9bolmL_5jwG9WKOjGjdkQm59V4o02SDyR6vHE7i317CyaoKOhrfwoW_MjopYRdSIujpDpEGmlX5knja3PEA",
+      "error": "authentication"
+    },
+    {
+      "case": "recovery-wrapped root key opened with the password AAD",
+      "key_hex": "77a9b4213edc94cd6e5c566f9069c48c4f5d24874caf15b5468eb4cbee0cf57c",
+      "aad": "sara-sync/1/root-key",
+      "envelope": "ASHzjIaj5qbR9QiNWf5fpf3qL_19Ceav-cGAI898vEKrF3zfv34tf_MKFnLB0BSJLbuh_-9I2fyQLSTEsS4izt3JK1-CstsJmA",
+      "error": "authentication"
+    },
+    {
+      "case": "device name opened for another device",
+      "key_hex": "00b73ea04542660ed0015520501b178b87569a054ac0077c711894959fbe2fe1",
+      "aad": "sara-sync/1/device/00000000-0000-4000-8000-000000000000",
+      "envelope": "AdCN2Iv5GULsOqmBt-jD_S7ZaUyoJQAgcxbLveGXV400mCqMPfcfUk9TI0_ZX-6Y6R8rDME5kYkksCnIMD6d",
+      "error": "authentication"
+    },
+    {
+      "case": "one ciphertext bit flipped",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MLiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "one tag bit flipped",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9NQ",
+      "error": "authentication"
+    },
+    {
+      "case": "one nonce bit flipped",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASSETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "authentication"
+    },
+    {
+      "case": "unknown envelope version 2",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "AiWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "unknown_version"
+    },
+    {
+      "case": "last byte cut",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9",
+      "error": "authentication"
+    },
+    {
+      "case": "shorter than version + nonce + tag",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSYw",
+      "error": "too_short"
+    },
+    {
+      "case": "empty",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "",
+      "error": "too_short"
+    },
+    {
+      "case": "padded base64",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq_iWrALv_r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO-MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5-DlM9-b1LqcCKP7h3vMwhdJT24OJ40DCgLrq__44MSdSgaIYTVay1-7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ=",
+      "error": "bad_encoding"
+    },
+    {
+      "case": "standard base64 alphabet instead of url-safe",
+      "key_hex": "a15257f9d1172a9150a88b3ea5c26b493a3a4b1e728e06f2e992ba828f67d37b",
+      "aad": "sara-sync/1/bookmarks/3f0c2c1e-8f5b-4c43-9d2a-0d7f6c1b2a10",
+      "envelope": "ASWETnq/iWrALv/r4GJwBW8r6LW3VJeT1MPiE32BVdGDBO+MRgXSY7Rd4lDenEajMa0ezdDWOhYyOD9nyIOTZvEMseOHVGVbzl61A7vesnHn8m5+DlM9+b1LqcCKP7h3vMwhdJT24OJ40DCgLrq//44MSdSgaIYTVay1+7YuVzaeW0yMDi6Lf3gBZDUcAMohlpfboYB6g9kjTbWE1sRV1Q5XgNu40eG9BSdqLe61Aly9tQ",
+      "error": "bad_encoding"
+    }
+  ]
+}

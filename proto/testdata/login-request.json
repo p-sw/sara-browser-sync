@@ -1,0 +1,5 @@
+{
+  "email": "a@example.com",
+  "auth_key": "<b64u 32 B>",
+  "device": { "id": "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b", "platform": "windows" }
+}

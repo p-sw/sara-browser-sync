@@ -1,0 +1,23 @@
+#!/bin/sh
+# sara-sync-admin — run `sara-sync-server admin …` as the service user with the
+# service's settings, so the database keeps the right owner.
+#   sara-sync-admin invite            # print an invite code
+#   sara-sync-admin list-users
+#   sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
+#   sara-sync-admin --help
+set -eu
+conf=/etc/sara-sync-server/config
+bin=$(command -v sara-sync-server || echo /usr/bin/sara-sync-server)
+if [ -r "$conf" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$conf"
+    set +a
+fi
+if [ "$(id -un)" = sara-sync ]; then
+    exec "$bin" admin "$@"
+elif [ "$(id -u)" = 0 ]; then
+    exec runuser -u sara-sync -- env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" "$bin" admin "$@"
+else
+    exec sudo -u sara-sync env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" "$bin" admin "$@"
+fi

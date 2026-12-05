@@ -1,0 +1,9 @@
+{
+  "user_id": "<b64u>",
+  "sync_id": "<b64u>",
+  "access_token": "<불투명>", "access_expires_in": 900,
+  "refresh_token": "<불투명>", "refresh_expires_in": 7776000,
+  "wrapped_root_key": "<b64u>",
+  "kdf": { "alg": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "<b64u>" },
+  "recovery_set": true
+}

@@ -1,0 +1,8 @@
+{
+  "reset_token": "<초기화 코드>",
+  "auth_key": "<b64u 32 B>",
+  "kdf": { "alg": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "<b64u 16 B>" },
+  "wrapped_root_key": "<새 RK를 감싼 envelope>",
+  "recovery": { "wrapped_root_key": "<b64u envelope>", "verifier": "<b64u 32 B>" },
+  "device": { "id": "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b", "platform": "linux" }
+}

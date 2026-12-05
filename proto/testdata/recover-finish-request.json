@@ -1,0 +1,10 @@
+{
+  "recovery_token": "<불투명>",
+  "new": {
+    "auth_key": "<새 b64u 32 B>",
+    "kdf": { "alg": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "<새 b64u 16 B>" },
+    "wrapped_root_key": "<새 wrap_key로 감싼 RK>"
+  },
+  "recovery": { "wrapped_root_key": "<새 복구 키로 감싼 RK>", "verifier": "<새 b64u 32 B>" },
+  "device": { "id": "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b", "platform": "mac" }
+}

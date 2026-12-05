@@ -1,0 +1,8 @@
+{
+  "sync_id": "<b64u>",
+  "seq": 1290,
+  "collections": {
+    "bookmarks": { "last_seq": 812, "schema": 1, "purged_through_seq": 0, "count": 5021, "bytes": 3910233 }
+  },
+  "quota": { "used_bytes": 12345678, "quota_bytes": 1073741824 }
+}
