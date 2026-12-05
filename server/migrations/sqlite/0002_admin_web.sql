@@ -6,6 +6,9 @@
 -- code and the website that takes it can be different processes (the CLI and
 -- the sara-sync-web service), so the codes live in the database. Only the
 -- SHA-256 of a code is stored; a code works once, until expires_ms.
+--
+-- Unused since the admin website made way for the admin screen
+-- (`sara-sync-admin`); the table stays so that schema v2 is the same everywhere.
 
 CREATE TABLE admin_logins (
     code_hash  TEXT PRIMARY KEY NOT NULL,

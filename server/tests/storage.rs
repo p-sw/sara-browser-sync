@@ -373,7 +373,7 @@ async fn round_trips<S: Storage>(s: &S) {
     assert!(tx.take_invite("i2", 999).await.unwrap());
     assert!(!tx.take_invite("i2", 1_000).await.unwrap(), "expired");
     assert!(!tx.take_invite("unknown", 1).await.unwrap());
-    // the admin website lists live invites (newest first) and deletes them
+    // the admin screen lists live invites (newest first) and deletes them
     let inv3 =
         InviteRow { code_hash: "i3".to_string(), uses_left: 1, expires_ms: None, created_ms: 7 };
     tx.put_invite(&inv3).await.unwrap();

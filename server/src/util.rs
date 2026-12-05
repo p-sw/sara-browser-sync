@@ -79,7 +79,7 @@ pub fn bad_request(field: &str, message: &str) -> ApiError {
         .with(sara_sync_proto::error::details::FIELD, field)
 }
 
-/// Resolves on Ctrl+C or SIGTERM (graceful shutdown of the API and the admin website).
+/// Resolves on Ctrl+C or SIGTERM (graceful shutdown of the API).
 pub async fn shutdown_signal() {
     #[cfg(unix)]
     {

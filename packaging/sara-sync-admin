@@ -1,11 +1,10 @@
 #!/bin/sh
 # sara-sync-admin — run `sara-sync-server admin …` as the service user with the
 # service's settings, so the database keeps the right owner.
-#   sara-sync-admin invite            # print an invite code
+#   sara-sync-admin                   # the admin screen (accounts, invite codes, backups)
+#   sara-sync-admin invite            # print an invite code (commands for scripts)
 #   sara-sync-admin list-users
 #   sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
-#   sara-sync-admin web               # the admin website until Ctrl+C (prints a sign-in link)
-#   sara-sync-admin web-link          # a sign-in link for the sara-sync-web service
 #   sara-sync-admin --help
 set -eu
 conf=/etc/sara-sync-server/config
@@ -21,6 +20,8 @@ if [ "$(id -un)" = sara-sync ]; then
 elif [ "$(id -u)" = 0 ]; then
     exec runuser -u sara-sync -- env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" "$bin" admin "$@"
 else
+    # sudo drops the locale and colour settings; the admin screen uses them.
     exec sudo -u sara-sync env SARA_SYNC_DATA_DIR="${SARA_SYNC_DATA_DIR:-/var/lib/sara-sync-server}" \
-        SARA_SYNC_ADMIN_LISTEN="${SARA_SYNC_ADMIN_LISTEN:-127.0.0.1:8081}" "$bin" admin "$@"
+        LANG="${LANG:-}" LANGUAGE="${LANGUAGE:-}" LC_ALL="${LC_ALL:-}" LC_MESSAGES="${LC_MESSAGES:-}" \
+        COLORTERM="${COLORTERM:-}" NO_COLOR="${NO_COLOR:-}" "$bin" admin "$@"
 fi

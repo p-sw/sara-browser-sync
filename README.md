@@ -11,8 +11,7 @@ It is one program with a built-in database (SQLite). Install it and it runs as a
 - [Install](#install)
 - [Connect Sara Browser](#connect-sara-browser)
 - [Use it from other devices (HTTPS)](#use-it-from-other-devices-https)
-- [Accounts and invite codes](#accounts-and-invite-codes)
-- [Manage it in a web browser](#manage-it-in-a-web-browser)
+- [Manage accounts and invite codes](#manage-accounts-and-invite-codes)
 - [Settings](#settings)
 - [Back up and restore](#back-up-and-restore)
 - [Update and uninstall](#update-and-uninstall)
@@ -93,9 +92,46 @@ SARA_SYNC_PUBLIC_URL=https://sync.example.com
 SARA_SYNC_TRUSTED_PROXIES=127.0.0.1
 ```
 
-## Accounts and invite codes
+## Manage accounts and invite codes
 
-New accounts need an invite code by default. Run admin commands with `sudo sara-sync-admin`:
+Run this on the server (from another computer, over SSH). The admin screen opens in the terminal
+and works with the keyboard alone.
+
+```sh
+sudo sara-sync-admin
+```
+
+![The admin screen, Accounts](docs/images/admin-accounts.png)
+
+It has three views: **Overview** (totals, server address, database size), **Accounts** (devices,
+last sync, stored data) and **Invite codes**. Type `/` in the box at the bottom for commands.
+
+| To | Do this |
+|---|---|
+| Make an invite code | `/invite`, choose the uses and when it expires, Enter. **Copy** puts it on the clipboard |
+| Help someone who lost their password and recovery key | In **Accounts**, choose the account, Enter, **Reset code**. Using the code deletes their synced data |
+| Delete an account | Choose it, Enter, **Delete account**, type the email |
+| Delete an invite code | In **Invite codes**, choose it, Enter |
+| Find an account | In **Accounts**, type part of the email |
+| Back up | `/backup` ([Back up and restore](#back-up-and-restore)) |
+
+| Key | |
+|---|---|
+| `↑` `↓` | Move |
+| `Enter` | Open, confirm |
+| `Tab`, `←` `→` | Next view |
+| `/` | Commands (`Tab` completes) |
+| `Esc` | Back |
+| `Ctrl+C` | Quit |
+
+The screen follows the system language (English, Korean, Japanese or Chinese); `--lang ko` picks one.
+
+New accounts need an invite code by default. To let anyone create an account, set
+`SARA_SYNC_REGISTRATION=open` (`closed` stops sign-ups).
+
+### Commands for scripts
+
+`sudo sara-sync-admin <command>` does the same without the screen:
 
 | Command | What it does |
 |---|---|
@@ -105,44 +141,6 @@ New accounts need an invite code by default. Run admin commands with `sudo sara-
 | `delete-user <email>` | Deletes an account and its data |
 | `stats` | Shows accounts, devices, records and stored bytes |
 | `backup <file>` | Writes a consistent copy of the database |
-| `web` | Opens the admin website until Ctrl+C ([below](#manage-it-in-a-web-browser)) |
-| `web-link` | Prints a sign-in link for the admin website service |
-
-To let anyone create an account, set `SARA_SYNC_REGISTRATION=open` (`closed` stops sign-ups).
-
-## Manage it in a web browser
-
-The admin website shows accounts, devices and stored data, makes invite and reset codes, deletes
-accounts and downloads a backup.
-
-**Now and then.** Run this on the server. It prints a sign-in link and keeps the website open
-until you press Ctrl+C.
-
-```sh
-sudo sara-sync-admin web
-```
-
-**Always on.** Run it as a service and get a sign-in link when you need one. A link works once,
-within 15 minutes.
-
-```sh
-sudo systemctl enable --now sara-sync-web
-sudo sara-sync-admin web-link
-```
-
-To turn it off: `sudo systemctl disable --now sara-sync-web`.
-
-**From another computer.** With [HTTPS](#use-it-from-other-devices-https) set up, the website also
-opens at `https://<your domain>/admin/` while it runs, on the same port and certificate; the
-commands print that link first. Without HTTPS it listens on `127.0.0.1:8081` (this computer only):
-open an SSH tunnel, then open the link on your computer.
-
-```sh
-ssh -L 8081:127.0.0.1:8081 you@your-server
-```
-
-To use another address, set `SARA_SYNC_ADMIN_LISTEN` in `/etc/sara-sync-server/config` (the
-website uses plain HTTP).
 
 ## Settings
 
@@ -160,12 +158,11 @@ All settings are environment variables in `/etc/sara-sync-server/config`.
 | `SARA_SYNC_PUBLIC_URL` | from the above | The address devices use |
 | `SARA_SYNC_TRUSTED_PROXIES` | | Reverse proxy IPs, comma-separated |
 | `SARA_SYNC_DATA_DIR` | `/var/lib/sara-sync-server` | Database and certificates |
-| `SARA_SYNC_ADMIN_LISTEN` | `127.0.0.1:8081` | Admin website address |
 | `SARA_SYNC_LOG` | `info` | Log level (`journalctl -u sara-sync-server`) |
 
 ## Back up and restore
 
-Back up while the server runs:
+Back up while the server runs, with `/backup` in the admin screen or:
 
 ```sh
 sudo sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
@@ -212,3 +209,4 @@ cargo test --workspace --locked
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
