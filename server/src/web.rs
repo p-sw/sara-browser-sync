@@ -401,7 +401,7 @@ async fn users(State(web): State<Arc<Web>>) -> Response {
                     last_seen_ms: d.last_seen_ms,
                 })
                 .collect();
-            devices.sort_by(|a, b| b.last_seen_ms.cmp(&a.last_seen_ms));
+            devices.sort_by_key(|d| std::cmp::Reverse(d.last_seen_ms));
             let (mut records, mut bytes) = (0, 0);
             for c in tx.collections(u.id).await? {
                 records += c.count;
