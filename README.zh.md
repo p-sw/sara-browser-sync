@@ -32,7 +32,7 @@ sudo pacman -S sara-sync-server
 任何使用 systemd 的 Linux (x86_64、aarch64) 都可以:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/p-sw/sara-browser-sync/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/sara-os-org/sara-browser-sync/main/install.sh | sudo sh
 ```
 
 脚本会下载最新版本，校验 SHA-256，然后安装:

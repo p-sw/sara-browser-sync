@@ -33,7 +33,7 @@ The package creates the `sara-sync` user and starts the `sara-sync-server` servi
 Any Linux with systemd, on x86_64 or aarch64:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/p-sw/sara-browser-sync/main/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/sara-os-org/sara-browser-sync/main/install.sh | sudo sh
 ```
 
 The script downloads the latest release, checks its SHA-256 and installs:

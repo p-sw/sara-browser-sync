@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sara Sync server installer for Linux with systemd.
 #
-#   curl -fsSL https://raw.githubusercontent.com/p-sw/sara-browser-sync/main/install.sh | sudo sh
+#   curl -fsSL https://raw.githubusercontent.com/sara-os-org/sara-browser-sync/main/install.sh | sudo sh
 #
 # On SaraOS it installs the `sara-sync-server` package with pacman. Elsewhere it
 # downloads the release binary from GitHub, checks its SHA-256, and installs:
@@ -18,7 +18,7 @@
 # Environment: SARA_SYNC_RELEASE_URL=<url> takes the release files from there instead of GitHub.
 set -eu
 
-REPO=p-sw/sara-browser-sync
+REPO=sara-os-org/sara-browser-sync
 PREFIX=/usr/local
 version=latest
 action=install
