@@ -7,8 +7,8 @@
 //! secondary text; the terminal's own background shows through, so it reads
 //! well on dark and light terminals.
 
-use super::app::{command_help, App, Dialog, Tab, ToastKind, EXPIRY_DAYS};
-use super::text::{self, fill, Text};
+use super::app::{command_help, signup_name, App, Dialog, Tab, ToastKind, EXPIRY_DAYS};
+use super::text::{self, fill};
 use ratatui::layout::{Alignment, Constraint, Layout, Margin, Position, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
@@ -336,7 +336,7 @@ fn draw_header(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         if !s.public_url.is_empty() {
             details.push(s.public_url.clone());
         }
-        details.push(format!("{}: {}", t.info_signup, signup(t, s.registration)));
+        details.push(format!("{}: {}", t.info_signup, signup_name(t, s.registration)));
         details.push(s.data_dir.display().to_string());
     }
     let details = Line::styled(fit(&details, "  ·  ", usize::from(inner.width)), th.muted());
@@ -346,14 +346,6 @@ fn draw_header(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
         return;
     }
     f.render_widget(Paragraph::new(version).alignment(Alignment::Right), inner);
-}
-
-fn signup(t: &Text, r: Registration) -> &'static str {
-    match r {
-        Registration::Open => t.signup_open,
-        Registration::Invite => t.signup_invite,
-        Registration::Closed => t.signup_closed,
-    }
 }
 
 fn draw_tabs(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
@@ -456,7 +448,7 @@ fn draw_overview(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     let rows = [
         (t.info_version, format!("{} · protocol {}", s.version, s.protocol)),
         (t.info_address, s.public_url.clone()),
-        (t.info_signup, signup(t, s.registration).to_string()),
+        (t.info_signup, signup_name(t, s.registration).to_string()),
         (t.info_data, s.data_dir.display().to_string()),
         (t.info_db, text::bytes(s.database_bytes)),
     ];
@@ -605,10 +597,32 @@ fn draw_accounts(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
 
 fn draw_invites(f: &mut Frame, app: &App, th: &Theme, area: Rect) {
     let t = app.t;
-    let [note, _, list] =
-        Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Fill(1)])
-            .areas(area);
-    f.render_widget(Paragraph::new(t.invites_note).style(th.muted()), note);
+    // Invite codes off (anyone signs up) or sign-up closed: say so first.
+    let off = match app.snap.server.registration {
+        Registration::Invite => None,
+        Registration::Open => Some(t.invites_off),
+        Registration::Closed => Some(t.invites_closed),
+    };
+    let note_lines: Vec<Line> = match off {
+        None => vec![Line::styled(t.invites_note, th.muted())],
+        Some(off) => wrap(&format!("{off}  /signup"), usize::from(area.width))
+            .into_iter()
+            .map(|l| match l.strip_suffix("/signup") {
+                Some(before) => Line::from(vec![
+                    Span::styled(before.to_string(), Style::new().fg(th.warning)),
+                    Span::styled("/signup", th.accent()),
+                ]),
+                None => Line::styled(l, Style::new().fg(th.warning)),
+            })
+            .collect(),
+    };
+    let [note, _, list] = Layout::vertical([
+        Constraint::Length(note_lines.len() as u16),
+        Constraint::Length(1),
+        Constraint::Fill(1),
+    ])
+    .areas(area);
+    f.render_widget(Paragraph::new(note_lines), note);
     if app.snap.invites.is_empty() {
         let line = Line::from(vec![
             Span::styled(format!("{}  ", t.invites_empty), th.muted()),
@@ -958,6 +972,15 @@ fn dialog(
             para(&mut lines, t.invite_delete_text, th.muted());
             lines.push(Line::default());
             choices(&mut lines, *choice, true);
+        }
+        Dialog::Signup { choice } => {
+            lines.push(title(t.signup_title.to_string(), None));
+            lines.push(Line::default());
+            let now = format!("{}: {}", t.signup_now, signup_name(t, app.snap.server.registration));
+            para(&mut lines, &now, Style::new());
+            para(&mut lines, t.signup_text, th.muted());
+            lines.push(Line::default());
+            choices(&mut lines, *choice, false);
         }
         Dialog::Backup { path, exists } => {
             lines.push(title(t.backup_title.to_string(), None));

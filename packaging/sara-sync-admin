@@ -3,6 +3,7 @@
 # service's settings, so the database keeps the right owner.
 #   sara-sync-admin                   # the admin screen (accounts, invite codes, backups)
 #   sara-sync-admin invite            # print an invite code (commands for scripts)
+#   sara-sync-admin signup open       # anyone can sign up (invite codes off)
 #   sara-sync-admin list-users
 #   sara-sync-admin backup /var/lib/sara-sync-server/backup-$(date +%F).db
 #   sara-sync-admin --help

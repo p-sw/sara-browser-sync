@@ -93,6 +93,7 @@ async fn event_loop(
                 Effect::CreateInvite { uses, days } => {
                     Outcome::InviteMade(admin.create_invite(uses, days).await)
                 }
+                Effect::SetSignup(r) => Outcome::SignupSet(r, admin.set_registration(r).await),
                 Effect::ResetCode(email) => Outcome::ResetMade(admin.reset_code(&email).await),
                 Effect::DeleteUser(email) => Outcome::UserDeleted(admin.delete_user(&email).await),
                 Effect::DeleteInvite(id) => Outcome::InviteDeleted(admin.delete_invite(&id).await),

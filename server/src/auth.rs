@@ -86,6 +86,9 @@ fn mark_session(t: &mut TokenRow, mark: &str, now: i64) -> bool {
 }
 /// `server_meta` key of the 32-byte server secret (fake prelogin salts, refresh rotation).
 pub const SERVER_SECRET_KEY: &str = "server_secret";
+/// `server_meta` key of who may sign up, set from the admin screen
+/// (`sara-sync-admin signup`): it comes before `SARA_SYNC_REGISTRATION`.
+pub const REGISTRATION_KEY: &str = "registration";
 /// Upper bound for envelope strings (wrapped keys, device names).
 pub const MAX_ENVELOPE_LEN: usize = 4096;
 
@@ -228,6 +231,24 @@ fn check_device(d: &DeviceHello) -> Result<(), ApiError> {
         Ok(())
     } else {
         Err(bad_request("device.id", "device id must be a UUID"))
+    }
+}
+
+/// `open`, `invite`, `closed` (discovery, `SARA_SYNC_REGISTRATION`).
+pub fn registration_name(r: Registration) -> &'static str {
+    match r {
+        Registration::Open => "open",
+        Registration::Invite => "invite",
+        Registration::Closed => "closed",
+    }
+}
+
+pub fn parse_registration(name: &str) -> Option<Registration> {
+    match name.trim() {
+        "open" => Some(Registration::Open),
+        "invite" => Some(Registration::Invite),
+        "closed" => Some(Registration::Closed),
+        _ => None,
     }
 }
 
@@ -529,7 +550,8 @@ impl<B: Backend> AuthService<B> {
 
     pub async fn register(&self, r: RegisterRequest) -> Result<RegisterOutcome, ApiError> {
         let config = &self.shared.config;
-        if config.registration == Registration::Closed {
+        let registration = self.registration().await?;
+        if registration == Registration::Closed {
             return Err(err(ErrorCode::RegistrationClosed, "registration is closed"));
         }
         let email = check_email(&r.email)?;
@@ -538,7 +560,7 @@ impl<B: Backend> AuthService<B> {
         check_envelope(&r.wrapped_root_key, "wrapped_root_key")?;
         check_recovery(&r.recovery)?;
         check_device(&r.device)?;
-        let invite = match config.registration {
+        let invite = match registration {
             Registration::Invite => Some(
                 r.invite
                     .as_deref()
@@ -1028,6 +1050,27 @@ impl<B: Backend> AuthService<B> {
             now,
         )
         .await?;
+        tx.commit().await.map_err(storage_err)
+    }
+
+    /// Who may sign up now: the admin screen's choice when one was made,
+    /// else the settings' (`SARA_SYNC_REGISTRATION`). Read on every use, so
+    /// a change from `sara-sync-admin` applies without a restart.
+    pub async fn registration(&self) -> Result<Registration, ApiError> {
+        let mut tx = self.shared.storage.read().await.map_err(storage_err)?;
+        let chosen = tx.meta_get(REGISTRATION_KEY).await.map_err(storage_err)?;
+        Ok(chosen
+            .as_deref()
+            .and_then(parse_registration)
+            .unwrap_or(self.shared.config.registration))
+    }
+
+    /// Admin: who may sign up (`open` turns invite codes off).
+    pub async fn set_registration(&self, registration: Registration) -> Result<(), ApiError> {
+        let mut tx = self.shared.storage.write(None).await.map_err(storage_err)?;
+        tx.meta_put(REGISTRATION_KEY, registration_name(registration))
+            .await
+            .map_err(storage_err)?;
         tx.commit().await.map_err(storage_err)
     }
 

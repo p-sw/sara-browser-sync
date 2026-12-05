@@ -8,6 +8,7 @@
 use super::data::{ActionError, InviteView, Snapshot, UserView};
 use super::text::{fill, Lang, Text};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use sara_sync_proto::discovery::Registration;
 use std::path::{Path, PathBuf};
 
 /// How long a message under the prompt stays.
@@ -34,8 +35,10 @@ impl Tab {
 }
 
 /// The slash commands, in menu order.
-pub const COMMANDS: [&str; 9] =
-    ["invite", "reset", "delete", "backup", "overview", "accounts", "invites", "help", "quit"];
+pub const COMMANDS: [&str; 10] = [
+    "invite", "signup", "reset", "delete", "backup", "overview", "accounts", "invites", "help",
+    "quit",
+];
 
 pub fn command_help(t: &Text, name: &str) -> &'static str {
     match name {
@@ -43,6 +46,7 @@ pub fn command_help(t: &Text, name: &str) -> &'static str {
         "accounts" => t.cmd_accounts,
         "invites" => t.cmd_invites,
         "invite" => t.cmd_invite,
+        "signup" => t.cmd_signup,
         "reset" => t.cmd_reset,
         "delete" => t.cmd_delete,
         "backup" => t.cmd_backup,
@@ -50,6 +54,10 @@ pub fn command_help(t: &Text, name: &str) -> &'static str {
         _ => t.cmd_quit,
     }
 }
+
+/// The choices of `/signup`, in order (then Cancel).
+pub const SIGNUP: [Registration; 3] =
+    [Registration::Invite, Registration::Open, Registration::Closed];
 
 /// Invite expiry choices (days; `None` = never).
 pub const EXPIRY_DAYS: [Option<u32>; 5] = [None, Some(1), Some(7), Some(30), Some(90)];
@@ -166,6 +174,10 @@ pub enum Dialog {
         id: String,
         choice: usize,
     },
+    /// Who may sign up: invite code, anyone, nobody; cancel.
+    Signup {
+        choice: usize,
+    },
     Backup {
         path: Input,
         exists: bool,
@@ -181,6 +193,9 @@ impl Dialog {
             Dialog::ConfirmReset { .. } => vec![t.reset_make, t.cancel],
             Dialog::Code { .. } => vec![t.copy, t.close],
             Dialog::DeleteInvite { .. } => vec![t.invite_delete, t.cancel],
+            Dialog::Signup { .. } => {
+                vec![t.signup_choice_invite, t.signup_choice_open, t.signup_choice_closed, t.cancel]
+            }
             _ => Vec::new(),
         }
     }
@@ -190,7 +205,8 @@ impl Dialog {
             Dialog::Account { choice, .. }
             | Dialog::ConfirmReset { choice, .. }
             | Dialog::Code { choice, .. }
-            | Dialog::DeleteInvite { choice, .. } => Some(choice),
+            | Dialog::DeleteInvite { choice, .. }
+            | Dialog::Signup { choice } => Some(choice),
             _ => None,
         }
     }
@@ -208,6 +224,7 @@ pub enum Effect {
     ResetCode(String),
     DeleteUser(String),
     DeleteInvite(String),
+    SetSignup(Registration),
     Backup(PathBuf),
     /// Put text on the clipboard (OSC 52).
     Copy(String),
@@ -221,6 +238,7 @@ pub enum Outcome {
     ResetMade(Result<String, ActionError>),
     UserDeleted(Result<(), ActionError>),
     InviteDeleted(Result<(), ActionError>),
+    SignupSet(Registration, Result<(), ActionError>),
     BackupSaved(PathBuf, Result<(), ActionError>),
 }
 
@@ -400,6 +418,13 @@ impl App {
                 self.say(t.deleted, ToastKind::Done);
                 vec![Effect::Refresh]
             }
+            Outcome::SignupSet(r, Ok(())) => {
+                self.dialog = None;
+                self.snap.server.registration = r;
+                let who = signup_name(t, r);
+                self.say(format!("{}: {who}", t.info_signup), ToastKind::Done);
+                vec![Effect::Refresh]
+            }
             Outcome::BackupSaved(path, Ok(())) => {
                 self.dialog = None;
                 let path = path.display().to_string();
@@ -416,6 +441,7 @@ impl App {
             | Outcome::ResetMade(Err(e))
             | Outcome::UserDeleted(Err(e))
             | Outcome::InviteDeleted(Err(e))
+            | Outcome::SignupSet(_, Err(e))
             | Outcome::BackupSaved(_, Err(e)) => {
                 self.dialog = None;
                 self.fail(&e);
@@ -549,6 +575,11 @@ impl App {
                     focus: 0,
                     bad_uses: false,
                 });
+            }
+            "signup" => {
+                let now = self.snap.server.registration;
+                let choice = SIGNUP.iter().position(|r| *r == now).unwrap_or(0);
+                self.dialog = Some(Dialog::Signup { choice });
             }
             "reset" | "delete" => {
                 let email = if !arg.is_empty() {
@@ -685,6 +716,13 @@ impl App {
             }
             Dialog::ConfirmReset { email, choice: 0 } => return vec![Effect::ResetCode(email)],
             Dialog::DeleteInvite { id, choice: 0 } => return vec![Effect::DeleteInvite(id)],
+            Dialog::Signup { choice } if choice < SIGNUP.len() => {
+                if SIGNUP[choice] == self.snap.server.registration {
+                    self.dialog = None;
+                } else {
+                    return vec![Effect::SetSignup(SIGNUP[choice])];
+                }
+            }
             Dialog::Code { code, choice: 0, .. } => {
                 self.say(self.t.copied, ToastKind::Done);
                 return vec![Effect::Copy(code)];
@@ -692,6 +730,15 @@ impl App {
             _ => self.dialog = None,
         }
         Vec::new()
+    }
+}
+
+/// "With an invite code", "Anyone", "Closed".
+pub fn signup_name(t: &Text, r: Registration) -> &'static str {
+    match r {
+        Registration::Open => t.signup_open,
+        Registration::Invite => t.signup_invite,
+        Registration::Closed => t.signup_closed,
     }
 }
 

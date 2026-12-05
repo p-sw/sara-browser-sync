@@ -85,6 +85,8 @@ pub mod config {
         /// `SARA_SYNC_PUBLIC_URL` — the only address the server knows.
         pub public_url: String,
         pub status_url: Option<String>,
+        /// `SARA_SYNC_REGISTRATION`; the admin screen's choice comes first
+        /// ([`crate::auth::AuthService::registration`]).
         pub registration: Registration,
         pub email_verification: bool,
         pub limits: Limits,

@@ -6,13 +6,14 @@
 //! SQLite database in the data directory directly (the server may be running:
 //! every command is one short transaction).
 
-use crate::auth::{AuthService, LogMailer};
+use crate::auth::{registration_name, AuthService, LogMailer};
 use crate::clock::SystemClock;
 use crate::config::ServerConfig;
 use crate::hasher::Argon2Hasher;
 use crate::storage::sqlite::SqliteStorage;
 use crate::storage::{Storage, StorageTx};
 use crate::{Production, Shared};
+use sara_sync_proto::discovery::Registration;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, clap::Subcommand)]
@@ -24,6 +25,12 @@ pub enum AdminCommand {
         #[arg(long)]
         expires_days: Option<u32>,
     },
+    /// Who may create an account: print it, or set it (applies right away and
+    /// comes before SARA_SYNC_REGISTRATION in the settings).
+    Signup {
+        #[arg(value_enum)]
+        who: Option<SignupArg>,
+    },
     /// Issue a reset code for an account without a recovery key (deletes its data when used).
     ResetAccount { email: String },
     /// List accounts.
@@ -34,6 +41,27 @@ pub enum AdminCommand {
     Backup { to: PathBuf },
     /// Accounts, devices, records and stored bytes.
     Stats,
+}
+
+/// `sara-sync-admin signup <who>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum SignupArg {
+    /// With an invite code (`sara-sync-admin invite`).
+    Invite,
+    /// Anyone, without an invite code.
+    Open,
+    /// Nobody: sign-up is closed.
+    Closed,
+}
+
+impl From<SignupArg> for Registration {
+    fn from(a: SignupArg) -> Registration {
+        match a {
+            SignupArg::Invite => Registration::Invite,
+            SignupArg::Open => Registration::Open,
+            SignupArg::Closed => Registration::Closed,
+        }
+    }
 }
 
 /// `sqlite://<data>/sara-sync.db`.
@@ -89,6 +117,12 @@ async fn run_with<S: Storage>(
         AdminCommand::Invite { uses, expires_days } => {
             let ttl = expires_days.map(|d| u64::from(d) * 86_400);
             println!("{}", auth.create_invite(uses, ttl).await.map_err(msg)?);
+        }
+        AdminCommand::Signup { who } => {
+            if let Some(who) = who {
+                auth.set_registration(who.into()).await.map_err(msg)?;
+            }
+            println!("{}", registration_name(auth.registration().await.map_err(msg)?));
         }
         AdminCommand::ResetAccount { email } => {
             let token = auth.admin_reset_token(&email).await.map_err(msg)?;

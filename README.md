@@ -112,6 +112,8 @@ last sync, stored data) and **Invite codes**. Type `/` in the box at the bottom 
 | Help someone who lost their password and recovery key | In **Accounts**, choose the account, Enter, **Reset code**. Using the code deletes their synced data |
 | Delete an account | Choose it, Enter, **Delete account**, type the email |
 | Delete an invite code | In **Invite codes**, choose it, Enter |
+| Let anyone create an account (invite codes off) | `/signup`, **Anyone (invite codes off)** |
+| Stop new accounts | `/signup`, **Nobody (sign-up closed)** |
 | Find an account | In **Accounts**, type part of the email |
 | Back up | `/backup` ([Back up and restore](#back-up-and-restore)) |
 
@@ -126,8 +128,10 @@ last sync, stored data) and **Invite codes**. Type `/` in the box at the bottom 
 
 The screen follows the system language (English, Korean, Japanese or Chinese); `--lang ko` picks one.
 
-New accounts need an invite code by default. To let anyone create an account, set
-`SARA_SYNC_REGISTRATION=open` (`closed` stops sign-ups).
+New accounts need an invite code by default; Sara Browser can still send a sign-up without one, and
+the server refuses it ("This server needs an invite code to sign up"). With invite codes off, anyone creates an
+account without a code (a code sent anyway is not used up). `/signup` applies right away and comes
+before `SARA_SYNC_REGISTRATION` in the settings.
 
 ### Commands for scripts
 
@@ -136,6 +140,7 @@ New accounts need an invite code by default. To let anyone create an account, se
 | Command | What it does |
 |---|---|
 | `invite [--uses N] [--expires-days D]` | Prints a new invite code |
+| `signup [invite\|open\|closed]` | Prints who can create an account, or sets it: `open` turns invite codes off |
 | `list-users` | Lists accounts |
 | `reset-account <email>` | Prints a reset code for someone who lost their password and recovery key (their synced data is deleted when it is used) |
 | `delete-user <email>` | Deletes an account and its data |
@@ -150,7 +155,7 @@ All settings are environment variables in `/etc/sara-sync-server/config`.
 | Setting | Default | Meaning |
 |---|---|---|
 | `SARA_SYNC_LISTEN` | `127.0.0.1:8080` | Plain HTTP address |
-| `SARA_SYNC_REGISTRATION` | `invite` | `invite`, `open` or `closed` |
+| `SARA_SYNC_REGISTRATION` | `invite` | `invite`, `open` or `closed` (until `/signup` chooses) |
 | `SARA_SYNC_DOMAIN` | | Domain(s) for the automatic certificate, comma-separated |
 | `SARA_SYNC_ACME_EMAIL` | | Contact email for Let's Encrypt |
 | `SARA_SYNC_TLS_CERT`, `SARA_SYNC_TLS_KEY` | | Your own certificate (PEM) |

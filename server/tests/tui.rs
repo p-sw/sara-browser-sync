@@ -9,6 +9,7 @@
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Terminal;
+use sara_sync_proto::discovery::Registration;
 use sara_sync_server::admin;
 use sara_sync_server::config::ServerConfig;
 use sara_sync_server::storage::{DeviceRow, NewUser, Storage, StorageTx};
@@ -53,7 +54,7 @@ async fn server(tag: &str) -> Admin {
     let mut config = ServerConfig::dev(dir, "127.0.0.1:8080".parse().unwrap());
     config.dev = false;
     config.public_url = "https://sync.example.com".to_string();
-    config.registration = sara_sync_proto::discovery::Registration::Invite;
+    config.registration = Registration::Invite;
     let storage = admin::open(&config).await.unwrap();
     storage.migrate().await.unwrap();
     let mut tx = storage.write(None).await.unwrap();
@@ -145,6 +146,11 @@ async fn reads_the_server_and_carries_out_every_action() {
     s.delete_invite(&snap.invites[0].id).await.unwrap();
     assert!(s.snapshot(NOW).await.unwrap().invites.is_empty());
 
+    // who may sign up: the settings say invite until the screen chooses
+    assert_eq!(snap.server.registration, Registration::Invite);
+    s.set_registration(Registration::Open).await.unwrap();
+    assert_eq!(s.snapshot(NOW).await.unwrap().server.registration, Registration::Open);
+
     // backups: never over a file, the default name moves on
     let path = s.default_backup_path(NOW);
     assert!(path.file_name().unwrap().to_string_lossy().starts_with("backup-"));
@@ -198,6 +204,36 @@ async fn keys_drive_every_action() {
     assert!(press(&mut app, &[KeyCode::Enter]).is_empty());
     assert!(matches!(app.dialog, Some(Dialog::NewInvite { bad_uses: true, .. })));
     press(&mut app, &[KeyCode::Esc]);
+
+    // /signup: invite codes off, from the invite codes view
+    type_text(&mut app, "/signup");
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.dialog, Some(Dialog::Signup { choice: 0 }), "starts at the current one");
+    assert!(screen(&app, 100, 30).contains("People with an invite code"));
+    let effects = press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(effects, [Effect::SetSignup(Registration::Open)]);
+    let done = s.set_registration(Registration::Open).await;
+    assert_eq!(app.on_outcome(Outcome::SignupSet(Registration::Open, done)), [Effect::Refresh]);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.toast.as_ref().unwrap().text, "Sign-up: Anyone");
+    let text = screen(&app, 100, 30);
+    assert!(
+        text.contains("Invite codes are off: anyone can create an account.  /signup"),
+        "{text}"
+    );
+    // picking the current one changes nothing; Cancel too
+    type_text(&mut app, "/signup");
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.dialog, Some(Dialog::Signup { choice: 1 }));
+    assert!(press(&mut app, &[KeyCode::Enter]).is_empty());
+    assert!(app.dialog.is_none());
+    type_text(&mut app, "/signup");
+    assert!(press(&mut app, &[KeyCode::Enter, KeyCode::Char('4')]).is_empty());
+    assert!(app.dialog.is_none());
+    type_text(&mut app, "/signup");
+    let effects = press(&mut app, &[KeyCode::Enter, KeyCode::Char('1')]);
+    assert_eq!(effects, [Effect::SetSignup(Registration::Invite)]);
+    app.on_outcome(Outcome::SignupSet(Registration::Invite, Ok(())));
 
     // deleting the invite from its row
     app.on_outcome(Outcome::Snapshot(s.snapshot(NOW).await));
@@ -293,7 +329,7 @@ async fn draws_every_view_and_dialog_in_four_languages() {
         // every dialog draws, wide and at the smallest size (on accounts)
         press(&mut app, &[KeyCode::Tab, KeyCode::Tab]);
         assert_eq!(app.tab, Tab::Accounts);
-        for cmd in ["/invite", "/backup", "/help", "/reset", "/delete"] {
+        for cmd in ["/invite", "/signup", "/backup", "/help", "/reset", "/delete"] {
             type_text(&mut app, cmd);
             press(&mut app, &[KeyCode::Enter]);
             assert!(app.dialog.is_some(), "{lang:?} {cmd}");
@@ -303,6 +339,26 @@ async fn draws_every_view_and_dialog_in_four_languages() {
                 assert!(text.contains('│'), "{lang:?} {cmd} {w}x{h}\n{text}");
             }
             press(&mut app, &[KeyCode::Esc]);
+        }
+        // invite codes off or sign-up closed: the invite codes view says so first
+        for r in [Registration::Open, Registration::Closed] {
+            let mut off = App::new(lang, NOW);
+            let mut snap = snap.clone().unwrap();
+            snap.server.registration = r;
+            off.on_outcome(Outcome::Snapshot(Ok(snap)));
+            press(&mut off, &[KeyCode::BackTab]);
+            assert_eq!(off.tab, Tab::Invites);
+            for (w, h) in SIZES {
+                let text = screen(&off, w, h);
+                assert!(text.contains("/signup") && text.contains('#'), "{lang:?} {w}x{h}\n{text}");
+            }
+            if std::env::var_os("SARA_TUI_DUMP").is_some() {
+                println!("{}", screen(&off, 40, 30));
+                type_text(&mut off, "/signup");
+                press(&mut off, &[KeyCode::Enter]);
+                println!("{}", screen(&off, 40, 30));
+                println!("{}", screen(&off, 100, 30));
+            }
         }
         // a phone in portrait: the list stacks, every account and the dialog's choices show
         let narrow = screen(&app, 40, 30);
@@ -341,4 +397,16 @@ async fn the_binary_without_a_terminal() {
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(String::from_utf8(out.stdout).unwrap().trim().len(), 14);
+    // who may sign up: print, set (no settings here: invite)
+    for (args, printed) in [(&[][..], "invite"), (&["open"][..], "open"), (&[][..], "open")] {
+        let out = tokio::process::Command::new(bin)
+            .args(["admin", "--data", dir.to_str().unwrap(), "signup"])
+            .args(args)
+            .env_remove("SARA_SYNC_REGISTRATION")
+            .output()
+            .await
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), printed);
+    }
 }

@@ -114,6 +114,10 @@ impl std::fmt::Display for ActionError {
     }
 }
 
+fn api_error(e: sara_sync_proto::error::ApiError) -> ActionError {
+    ActionError::Other(e.message)
+}
+
 type Auth = AuthService<Production<SqliteStorage>>;
 
 pub struct Admin {
@@ -186,6 +190,7 @@ impl Admin {
             })
             .collect();
         drop(tx);
+        let registration = self.auth.registration().await.map_err(api_error)?;
         let db = self.config.sqlite_path();
         let database_bytes = ["", "-wal"]
             .iter()
@@ -198,7 +203,7 @@ impl Admin {
         Ok(Snapshot {
             server: ServerInfo {
                 public_url: self.config.public_url.clone(),
-                registration: self.config.registration,
+                registration,
                 data_dir: self.config.data_dir.clone(),
                 database_bytes,
                 ..ServerInfo::default()
@@ -207,6 +212,11 @@ impl Admin {
             users,
             invites,
         })
+    }
+
+    /// Who may sign up (applies right away; comes before the settings file).
+    pub async fn set_registration(&self, r: Registration) -> Result<(), ActionError> {
+        self.auth.set_registration(r).await.map_err(api_error)
     }
 
     /// A new invite code (shown once): `uses` 1–10000, `days` 1–3650 or never.
