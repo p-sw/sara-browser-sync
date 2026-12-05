@@ -12,7 +12,7 @@ mod tls;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use sara_sync_proto::discovery::Registration;
 use sara_sync_server::admin::{self, AdminCommand};
-use sara_sync_server::auth::LogMailer;
+use sara_sync_server::auth::{registration_name, LogMailer};
 use sara_sync_server::clock::SystemClock;
 use sara_sync_server::config::ServerConfig;
 use sara_sync_server::hasher::Argon2Hasher;
@@ -207,6 +207,14 @@ async fn run<S: Storage>(
     let shared =
         Shared::<Production<S>>::new(storage, SystemClock, Argon2Hasher, LogMailer, config);
     let state = AppState::new(shared);
+    if let Ok(chosen) = state.auth.registration().await
+        && chosen != state.shared.config.registration
+    {
+        tracing::info!(
+            registration = registration_name(chosen),
+            "sign-up as chosen with sara-sync-admin (comes before SARA_SYNC_REGISTRATION)"
+        );
+    }
     let maintenance = spawn_maintenance(state.sync.clone(), every);
     let app = router(state);
     let handle = axum_server::Handle::<SocketAddr>::new();

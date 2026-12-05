@@ -1037,6 +1037,39 @@ async fn sessions<S: Storage>(s: S) {
     let mut body = register_body("d@example.com", 4, 4);
     body["invite"] = json!(code);
     invite.public("POST", "/v1/account/register", body).await.expect(403, "invalid_invite");
+    // the admin screen's choice comes before the settings, while running
+    let wk = "/.well-known/sara-sync";
+    assert_eq!(invite.call("GET", wk, &[], None).await.json["registration"], "invite");
+    invite.auth.set_registration(Registration::Open).await.unwrap();
+    assert_eq!(invite.call("GET", wk, &[], None).await.json["registration"], "open");
+    let r = invite.public("POST", "/v1/account/register", register_body("d@example.com", 4, 4));
+    assert_eq!(r.await.status, StatusCode::CREATED, "invite codes off: none needed");
+    let spare = invite.auth.create_invite(1, None).await.unwrap();
+    let mut body = register_body("f@example.com", 6, 6);
+    body["invite"] = json!(spare);
+    assert_eq!(
+        invite.public("POST", "/v1/account/register", body).await.status,
+        StatusCode::CREATED,
+        "a code sent anyway is fine"
+    );
+    invite.auth.set_registration(Registration::Closed).await.unwrap();
+    invite
+        .public("POST", "/v1/account/register", register_body("g@example.com", 7, 7))
+        .await
+        .expect(403, "registration_closed");
+    invite.auth.set_registration(Registration::Invite).await.unwrap();
+    let mut body = register_body("g@example.com", 7, 7);
+    body["invite"] = json!("  ");
+    invite.public("POST", "/v1/account/register", body).await.expect(403, "invalid_invite");
+    let mut body = register_body("g@example.com", 7, 7);
+    body["invite"] = json!(spare);
+    assert_eq!(
+        invite.public("POST", "/v1/account/register", body).await.status,
+        StatusCode::CREATED,
+        "open sign-up did not use up the code"
+    );
+    // (the storage is shared with the next server, whose settings say open)
+    invite.auth.set_registration(Registration::Open).await.unwrap();
     // email verification
     let verify = Srv::with(s, |c| c.email_verification = true).await;
     let r =

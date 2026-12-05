@@ -109,6 +109,8 @@ sudo sara-sync-admin
 | 帮助同时丢失密码和恢复密钥的人 | 在**账户**中选择账户，按 Enter，选择**重置码**。使用该代码后，其已同步的数据会被删除 |
 | 删除账户 | 选择账户，按 Enter，选择**删除账户**，输入邮箱 |
 | 删除邀请码 | 在**邀请码**中选择它，按 Enter |
+| 让任何人都能创建账户（关闭邀请码） | `/signup`，选择**任何人（关闭邀请码）** |
+| 停止创建新账户 | `/signup`，选择**任何人都不行（关闭注册）** |
 | 查找账户 | 在**账户**中输入邮箱的一部分 |
 | 备份 | `/backup`（[备份和恢复](#备份和恢复)） |
 
@@ -123,7 +125,9 @@ sudo sara-sync-admin
 
 界面跟随系统语言（英语、韩语、日语、中文）；也可以用 `--lang zh` 指定。
 
-默认情况下，创建账户需要邀请码。要让任何人都能创建账户，请设置 `SARA_SYNC_REGISTRATION=open`（`closed` 停止注册）。
+默认情况下，创建账户需要邀请码。Sara Browser 不带邀请码发送注册时，服务器会拒绝，浏览器显示
+“This server needs an invite code to sign up”。关闭邀请码后，任何人都可以不用邀请码创建账户（即使发送了邀请码，也不会减少次数）。
+`/signup` 立即生效，并优先于设置文件中的 `SARA_SYNC_REGISTRATION`。
 
 ### 用于脚本的命令
 
@@ -132,6 +136,7 @@ sudo sara-sync-admin
 | 命令 | 作用 |
 |---|---|
 | `invite [--uses N] [--expires-days D]` | 显示一个新的邀请码 |
+| `signup [invite\|open\|closed]` | 显示或更改谁可以创建账户；`open` 会关闭邀请码 |
 | `list-users` | 列出账户 |
 | `reset-account <邮箱>` | 为同时丢失密码和恢复密钥的人显示重置码 (使用后其已同步的数据会被删除) |
 | `delete-user <邮箱>` | 删除账户及其数据 |
@@ -146,7 +151,7 @@ sudo sara-sync-admin
 | 设置 | 默认值 | 含义 |
 |---|---|---|
 | `SARA_SYNC_LISTEN` | `127.0.0.1:8080` | HTTP 地址 |
-| `SARA_SYNC_REGISTRATION` | `invite` | `invite`、`open` 或 `closed` |
+| `SARA_SYNC_REGISTRATION` | `invite` | `invite`、`open` 或 `closed`（直到用 `/signup` 选择） |
 | `SARA_SYNC_DOMAIN` | | 申请自动证书的域名 (逗号分隔) |
 | `SARA_SYNC_ACME_EMAIL` | | Let's Encrypt 联系邮箱 |
 | `SARA_SYNC_TLS_CERT`、`SARA_SYNC_TLS_KEY` | | 自己的证书 (PEM) |

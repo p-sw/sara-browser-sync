@@ -7,7 +7,9 @@
 SARA_SYNC_LISTEN=127.0.0.1:8080
 
 # Who may create an account: invite (codes from `sara-sync-admin`),
-# open, or closed.
+# open (anyone, no invite code), or closed. Choosing it in the admin screen
+# (`sudo sara-sync-admin`, /signup) applies right away and comes before
+# this line.
 SARA_SYNC_REGISTRATION=invite
 
 # Other devices need HTTPS. Either give your domain (DNS pointing to this

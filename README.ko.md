@@ -111,6 +111,8 @@ sudo sara-sync-admin
 | 비밀번호와 복구 키를 모두 잃은 사람 돕기 | **계정**에서 계정을 고르고 Enter, **초기화 코드**. 코드를 쓰면 동기화된 데이터가 지워져요 |
 | 계정 삭제 | 계정을 고르고 Enter, **계정 삭제**, 이메일 입력 |
 | 초대 코드 삭제 | **초대 코드**에서 코드를 고르고 Enter |
+| 누구나 계정을 만들게 하기 (초대 코드 끄기) | `/signup`, **누구나 (초대 코드 끄기)** |
+| 새 계정 막기 | `/signup`, **아무도 (가입 닫기)** |
 | 계정 찾기 | **계정**에서 이메일 일부를 입력 |
 | 백업 | `/backup` ([백업과 복원](#백업과-복원)) |
 
@@ -125,8 +127,9 @@ sudo sara-sync-admin
 
 화면은 시스템 언어(영어, 한국어, 일본어, 중국어)를 따라요. `--lang ko`처럼 정할 수도 있어요.
 
-기본값은 초대 코드가 있어야 계정을 만들 수 있어요. 누구나 계정을 만들게 하려면 `SARA_SYNC_REGISTRATION=open`,
-가입을 막으려면 `closed`로 해요.
+기본값은 초대 코드가 있어야 계정을 만들 수 있어요. Sara Browser가 초대 코드 없이 가입을 보내면 서버가 거절하고,
+브라우저에는 "이 서버는 초대 코드가 있어야 가입할 수 있어요"가 나와요. 초대 코드를 끄면 누구나 코드 없이 계정을
+만들어요(코드를 보내도 횟수가 줄지 않아요). `/signup`은 바로 적용되고, 설정 파일의 `SARA_SYNC_REGISTRATION`보다 앞서요.
 
 ### 스크립트용 명령
 
@@ -135,6 +138,7 @@ sudo sara-sync-admin
 | 명령 | 하는 일 |
 |---|---|
 | `invite [--uses N] [--expires-days D]` | 새 초대 코드를 출력해요 |
+| `signup [invite\|open\|closed]` | 계정을 만들 수 있는 사람을 보여 주거나 바꿔요. `open`이면 초대 코드가 꺼져요 |
 | `list-users` | 계정 목록을 보여 줘요 |
 | `reset-account <이메일>` | 비밀번호와 복구 키를 모두 잃은 사람에게 줄 초기화 코드를 출력해요 (쓰면 동기화된 데이터가 지워져요) |
 | `delete-user <이메일>` | 계정과 데이터를 지워요 |
@@ -149,7 +153,7 @@ sudo sara-sync-admin
 | 설정 | 기본값 | 뜻 |
 |---|---|---|
 | `SARA_SYNC_LISTEN` | `127.0.0.1:8080` | HTTP 주소 |
-| `SARA_SYNC_REGISTRATION` | `invite` | `invite`, `open`, `closed` |
+| `SARA_SYNC_REGISTRATION` | `invite` | `invite`, `open`, `closed` (`/signup`으로 고르기 전까지) |
 | `SARA_SYNC_DOMAIN` | | 자동 인증서를 받을 도메인 (쉼표로 여러 개) |
 | `SARA_SYNC_ACME_EMAIL` | | Let's Encrypt 연락 이메일 |
 | `SARA_SYNC_TLS_CERT`, `SARA_SYNC_TLS_KEY` | | 내 인증서 (PEM) |

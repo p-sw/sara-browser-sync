@@ -111,6 +111,8 @@ sudo sara-sync-admin
 | パスワードと回復キーの両方をなくした人を助ける | **アカウント**でアカウントを選んで Enter、**リセットコード**。コードを使うと同期済みのデータは削除されます |
 | アカウントを削除する | 選んで Enter、**アカウントを削除**、メールアドレスを入力 |
 | 招待コードを削除する | **招待コード**で選んで Enter |
+| 誰でもアカウントを作れるようにする（招待コードをオフ） | `/signup`、**誰でも (招待コードをオフ)** |
+| 新しいアカウントを止める | `/signup`、**誰も作成できない (登録停止)** |
 | アカウントを探す | **アカウント**でメールアドレスの一部を入力 |
 | バックアップ | `/backup`（[バックアップと復元](#バックアップと復元)） |
 
@@ -125,8 +127,10 @@ sudo sara-sync-admin
 
 画面はシステムの言語（英語、韓国語、日本語、中国語）に従います。`--lang ja` で指定することもできます。
 
-既定では、アカウントを作るには招待コードが必要です。誰でもアカウントを作れるようにするには
-`SARA_SYNC_REGISTRATION=open`、登録を止めるには `closed` にします。
+既定では、アカウントを作るには招待コードが必要です。Sara Browser が招待コードなしで登録を送るとサーバーが断り、
+ブラウザーに「This server needs an invite code to sign up」と表示されます。招待コードをオフにすると、誰でもコードなしで
+アカウントを作れます（コードが送られても使用回数は減りません）。`/signup` はすぐに反映され、設定ファイルの
+`SARA_SYNC_REGISTRATION` より優先されます。
 
 ### スクリプト用のコマンド
 
@@ -135,6 +139,7 @@ sudo sara-sync-admin
 | コマンド | 内容 |
 |---|---|
 | `invite [--uses N] [--expires-days D]` | 新しい招待コードを表示します |
+| `signup [invite\|open\|closed]` | アカウントを作れる人を表示、または変更します。`open` で招待コードがオフになります |
 | `list-users` | アカウントの一覧を表示します |
 | `reset-account <メール>` | パスワードと回復キーの両方をなくした人に渡すリセットコードを表示します (使うと同期したデータは消えます) |
 | `delete-user <メール>` | アカウントとそのデータを削除します |
@@ -149,7 +154,7 @@ sudo sara-sync-admin
 | 設定 | 初期値 | 意味 |
 |---|---|---|
 | `SARA_SYNC_LISTEN` | `127.0.0.1:8080` | HTTP のアドレス |
-| `SARA_SYNC_REGISTRATION` | `invite` | `invite`、`open`、`closed` |
+| `SARA_SYNC_REGISTRATION` | `invite` | `invite`、`open`、`closed`（`/signup` で選ぶまで） |
 | `SARA_SYNC_DOMAIN` | | 自動の証明書を取るドメイン (カンマ区切り) |
 | `SARA_SYNC_ACME_EMAIL` | | Let's Encrypt の連絡先メール |
 | `SARA_SYNC_TLS_CERT`、`SARA_SYNC_TLS_KEY` | | 自分の証明書 (PEM) |

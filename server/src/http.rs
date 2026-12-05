@@ -321,7 +321,12 @@ impl<B: Backend> AppState<B> {
 // --- discovery, health, verification ------------------------------------------
 
 async fn well_known<B: Backend>(State(st): State<AppState<B>>) -> Json<WellKnown> {
-    Json(st.shared.config.well_known())
+    let mut known = st.shared.config.well_known();
+    // The admin screen can change who may sign up while the server runs.
+    if let Ok(registration) = st.auth.registration().await {
+        known.registration = registration;
+    }
+    Json(known)
 }
 
 async fn healthz<B: Backend>(State(st): State<AppState<B>>) -> Response {
